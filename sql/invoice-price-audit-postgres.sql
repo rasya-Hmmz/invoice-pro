@@ -1,0 +1,1 @@
+ALTER TABLE invoice_data.invoices ADD COLUMN IF NOT EXISTS price_audit text NOT NULL DEFAULT '';

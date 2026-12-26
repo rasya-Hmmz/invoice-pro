@@ -1,0 +1,36 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { Pool, type PoolClient } from 'pg';
+import { postgresConnection } from './postgres-connection';
+import { accountId } from './beta-config';
+
+const storage = new AsyncLocalStorage<PoolClient>();
+let pool: Pool | undefined;
+export const postgresWorkspace = () => storage.getStore();
+
+export const postgresUrl = () => postgresConnection(process.env.INVOICE_DATABASE_URL, process.env.INVOICE_DATABASE_CA);
+
+export async function inPostgresWorkspace(id: string, write: boolean, action: () => Response | Promise<Response>) {
+  const options = postgresUrl();
+  if (!options || !accountId(id)) throw new Error('Postgres workspace not configured');
+  const max = Number(process.env.INVOICE_PG_POOL_MAX ?? 2);
+  if (!pool) {
+    pool = new Pool({ ...options, max: Number.isInteger(max) && max >= 1 && max <= 10 ? max : 2, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10000 });
+    pool.on('error', () => console.error('Idle invoice database connection dropped'));
+  }
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query(write ? 'BEGIN' : 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await client.query('SET LOCAL ROLE invoice_app');
+    await client.query('SET LOCAL search_path = invoice_data, pg_catalog');
+    await client.query("SET LOCAL statement_timeout = '10s'");
+    await client.query("SELECT set_config('invoice.owner', $1, true)", [id]);
+    if (write) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 364318))', [id]);
+    const result = await storage.run(client, action);
+    await client.query(result.status >= 400 ? 'ROLLBACK' : 'COMMIT');
+    return result;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { broken = true; }
+    throw error;
+  } finally { client.release(broken); }
+}

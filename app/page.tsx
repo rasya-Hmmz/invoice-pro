@@ -1,69 +1,79 @@
-import Image from "next/image";
+import Link from 'next/link';
+import { Suspense } from 'react';
+import { connection } from 'next/server';
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+import BrandMark from '@/components/BrandMark';
+import PublicFooter from '@/components/PublicFooter';
+import GuideSteps from '@/components/GuideSteps';
+import InvoiceDemo from '@/components/InvoiceDemo';
+import { mode } from '@/lib/beta-config';
+import styles from '@/components/public-surface.module.css';
+
+async function PrimaryAction() {
+  await connection();
+  const current = mode();
+  if (current === 'public') return <Link href="/daftar" className="invoice-button primary">Buat akun gratis</Link>;
+  if (current === 'local') return <Link href="/invoices/new" className="invoice-button primary">Buat invoice</Link>;
+  return <>
+    <Link href="/masuk" className="invoice-button primary" aria-describedby={current === 'beta' ? 'beta-note' : undefined}>Masuk ke akun</Link>
+    {current === 'beta' && <span id="beta-note" className="welcome-note" style={{ display: 'flex', alignItems: 'center' }}>Akses beta hanya melalui undangan.</span>}
+  </>;
+}
+
+export default function WelcomePage() {
+  return <div className={`welcome-page ${styles.landing}`}>
+    <a href="#konten-utama" className="welcome-skip noprint">Lewati ke konten</a>
+    <header className="welcome-nav welcome-wrap noprint">
+      <Link href="/" className="invoice-brand"><BrandMark />Invoice Pro</Link>
+      <nav className="welcome-links" aria-label="Navigasi halaman depan">
+        <a href="#cara-kerja">Cara kerja</a>
+        <a href="#faq">FAQ</a>
+        <Link href="/masuk" className="invoice-button">Masuk</Link>
+      </nav>
+    </header>
+    <main className="welcome-wrap" id="konten-utama" tabIndex={-1}>
+      <div className="welcome-grid">
+        <section className="welcome-copy noprint" aria-labelledby="welcome-title">
+          <p className="welcome-kicker">UNTUK PERORANGAN &amp; BISNIS</p>
+          <h1 id="welcome-title">Buat invoice, catat DP, tahu siapa yang belum lunas.</h1>
+          <p className="welcome-lede">Buat invoice, simpan sebagai PDF, dan catat pembayaran dari uang muka sampai lunas.</p>
+          <div className="welcome-actions"><Suspense fallback={null}><PrimaryAction /></Suspense><a href="#contoh-invoice" className="invoice-button">Coba contoh tanpa daftar</a></div>
+          <p className="welcome-note">Lihat contoh dan panduan tanpa harus daftar.</p>
+        </section>
+        <section id="contoh-invoice" className="welcome-example" aria-labelledby="example-title" tabIndex={-1}>
+          <div className="example-label noprint"><h2 id="example-title">Contoh invoice</h2><span>Demo · Data contoh, tidak disimpan</span></div>
+          <InvoiceDemo />
+        </section>
+      </div>
+      <section className="welcome-how noprint" id="cara-kerja" aria-labelledby="how-title" tabIndex={-1}>
+        <div className="welcome-section-heading"><p className="welcome-kicker">ALUR KERJA</p><h2 id="how-title">Dari invoice sampai lunas</h2></div>
+        <ol className="welcome-overview" role="list">
+          <li><span aria-hidden="true">01</span><strong>Buat invoice</strong><p>Isi nama pelanggan dan rincian barang atau jasa.</p></li>
+          <li><span aria-hidden="true">02</span><strong>Kirim PDF</strong><p>Simpan PDF, kirim ke pelanggan, lalu tandai terkirim.</p></li>
+          <li><span aria-hidden="true">03</span><strong>Catat pembayaran</strong><p>Catat DP atau cicilan dan cek sisa tagihan.</p></li>
+        </ol>
+        <details className="welcome-guide">
+          <summary>Panduan singkat: dari invoice sampai lunas</summary>
+          {/* A fragment inside the disclosure lets the browser reveal it on navigation. */}
+          <GuideSteps />
+        </details>
+      </section>
+      <section className="welcome-faq noprint" id="faq" aria-labelledby="faq-title" tabIndex={-1}>
+        <div className="welcome-section-heading"><p className="welcome-kicker">SEBELUM MULAI</p><h2 id="faq-title">Pertanyaan umum</h2></div>
+        <details className="welcome-faq-item">
+          <summary>Invoice dikirim otomatis?</summary>
+          <p>Tidak. Simpan invoice sebagai PDF, lalu kirim sendiri ke pelanggan lewat WhatsApp atau email.</p>
+        </details>
+        <details className="welcome-faq-item">
+          <summary>Bisa catat DP atau cicilan?</summary>
+          <p>Bisa. Catat setiap pembayaran yang masuk. Sisa tagihan berkurang sampai lunas.</p>
+        </details>
+        <details className="welcome-faq-item">
+          <summary>Toko lain bisa melihat invoice saya?</summary>
+          <p>Tidak. Invoice di ruang kerja hanya bisa diakses dari akun toko yang membuatnya. PDF yang Anda bagikan bisa dibuka oleh penerimanya.</p>
+        </details>
+      </section>
+    </main>
+    <PublicFooter />
+  </div>;
 }

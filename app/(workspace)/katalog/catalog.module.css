@@ -1,0 +1,7 @@
+.workspace { --frame: 780px; }
+.formActions { margin-top: 12px; }
+.note { color: var(--muted); font-size: .88rem; }
+.workspace > p { margin-top: 12px; }
+.list { margin-top: 16px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-block: 10px; border-top: 1px solid var(--line); }
+.item { flex: 1 1 210px; min-width: 0; overflow-wrap: anywhere; }

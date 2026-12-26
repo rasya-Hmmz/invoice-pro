@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/.qa-*/
+/.invoice-mobile-*/
 
 # next.js
 /.next/
@@ -39,3 +41,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Database invoice lokal (berisi data klien)
+/db/*.db
+/db/*.db-*

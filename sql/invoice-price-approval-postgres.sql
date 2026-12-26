@@ -1,0 +1,1 @@
+ALTER TABLE invoice_data.invoices ADD COLUMN IF NOT EXISTS price_approved_at text NOT NULL DEFAULT '';

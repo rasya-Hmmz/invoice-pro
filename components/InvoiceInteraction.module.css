@@ -1,0 +1,31 @@
+/* Screen chrome only. The invoice and receipt paper styles are unchanged. */
+@media screen {
+  .history {
+    margin-block: 0 14px;
+  }
+}
+
+@media screen and (max-width: 680px) {
+  .receiptActions,
+  .receiptActions > button {
+    width: 100%;
+  }
+}
+
+@media screen and (max-width: 460px) {
+  .history li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding-block: 8px;
+  }
+
+  .history li > time,
+  .history li > strong {
+    grid-column: 1;
+    text-align: start;
+  }
+
+  .history li > :is(button, :global(.payment-void-label)) {
+    grid-area: 1 / 2 / 3;
+  }
+}

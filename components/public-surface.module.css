@@ -1,0 +1,204 @@
+/* Public chrome only; the shared invoice paper keeps its print styles. */
+@media screen {
+  .landing {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .landing > :global(.welcome-nav) {
+    gap: 0 16px;
+  }
+
+  .landing :global(.welcome-links) > a:not(:global(.invoice-button)) {
+    justify-content: center;
+    min-inline-size: 44px;
+    padding-inline: 9px;
+    border-radius: 7px;
+  }
+
+  .landing :global(.welcome-links) > a:not(:global(.invoice-button)):hover {
+    background: var(--soft);
+  }
+
+  .landing :global(.welcome-copy) h1 {
+    font-size: clamp(2rem, 5vw, 4.6rem);
+    text-wrap: balance;
+  }
+
+  .landing :global(.welcome-actions) > * {
+    min-height: 48px;
+  }
+
+  .landing :global(.welcome-example) {
+    border: 1px solid var(--line);
+  }
+
+  .landing :global(.welcome-faq) {
+    margin-inline: auto;
+  }
+
+  .landing :global(.welcome-how) {
+    margin-bottom: clamp(16px, 3vw, 28px);
+  }
+
+  .landing :is(:global(.welcome-guide), :global(.welcome-faq-item)) > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 10px 12px;
+    list-style: none;
+  }
+
+  .landing :is(:global(.welcome-guide), :global(.welcome-faq-item)) > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .landing :is(:global(.welcome-guide), :global(.welcome-faq-item)) > summary::after {
+    content: '';
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline: 4px;
+    border-block-end: 1.5px solid currentColor;
+    border-inline-end: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .landing :is(:global(.welcome-guide), :global(.welcome-faq-item))[open] > summary::after {
+    transform: translateY(2px) rotate(225deg);
+  }
+
+  .landing :global(.guide-steps) {
+    scroll-margin-block-start: 16px;
+  }
+
+  .landing > :global(.public-footer) {
+    width: min(1120px, calc(100% - 2 * var(--gutter)));
+    margin: auto auto 0;
+  }
+
+  .authArea:global(.auth-workspace) {
+    padding-block-start: clamp(16px, 5dvh, 56px);
+    padding-block-end: max(20px, env(safe-area-inset-bottom));
+  }
+
+  .reading > :global(.auth-frame) {
+    width: min(100%, 600px);
+  }
+
+  .authArea :global(.auth-topbar) {
+    margin-bottom: 10px;
+  }
+
+  .authArea :global(.auth-description) {
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .authArea :global(.auth-card) {
+    padding: clamp(16px, 5vw, 32px);
+  }
+
+  .authArea :global(.auth-card) > :global(.auth-feedback) {
+    margin-bottom: 14px;
+  }
+
+  .authArea :global(.auth-card) > :global(.auth-links) + :global(.auth-links) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .authArea :global(.public-footer) {
+    border-top: 0;
+    padding: 8px 4px 0;
+  }
+
+  :is(.landing, .authArea) :global(.public-footer) a[aria-current='page'] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .helpTopics {
+    gap: 0;
+  }
+
+  .helpTopics > section:not(:global(.support-contact)) {
+    border-top: 1px solid var(--line);
+    padding-block-start: 12px;
+  }
+
+  .helpTopics section h2 {
+    margin-bottom: 0;
+  }
+
+  .helpTopics:global(.public-info) p > a {
+    display: block;
+    min-height: 44px;
+    padding-block: 5px 12px;
+    border-radius: 4px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .helpTopics p > a span {
+    color: var(--ink);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .helpTopics p > a:is(:hover, :focus-visible) span {
+    text-decoration-thickness: 2px;
+  }
+
+  .helpTopics :global(.support-contact) {
+    margin-top: 8px;
+    padding: 14px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .landing :global(.welcome-nav) {
+    display: grid;
+    justify-content: stretch;
+    padding-block: 5px 7px;
+  }
+
+  .landing :global(.welcome-links) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+  }
+
+  .landing :global(.welcome-links) > a {
+    text-align: center;
+  }
+
+  .landing :global(.welcome-grid) {
+    padding-block-start: 27px;
+  }
+
+  .landing :global(.welcome-copy) h1 {
+    font-size: clamp(2rem, 8.8vw, 2.6rem);
+  }
+
+  .landing :global(.welcome-actions) {
+    margin-block-start: 18px;
+  }
+
+  .authArea :global(.auth-heading) {
+    margin-bottom: 18px;
+  }
+
+  .authArea :global(.auth-topbar) :global(.auth-brand) {
+    gap: 6px;
+  }
+
+  .helpTopics :global(.support-email) {
+    width: 100%;
+  }
+}
