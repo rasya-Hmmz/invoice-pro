@@ -20,23 +20,28 @@ export function invoicePool() {
   return pool;
 }
 
-export async function inPostgresWorkspace(id: string, write: boolean, action: () => Response | Promise<Response>) {
-  if (!accountId(id)) throw new Error('Invalid workspace');
-  const pool = invoicePool();
-  const client = await pool.connect();
+export async function withInvoiceRole<T>(action: (client: PoolClient) => Promise<T>, readOnly = false) {
+  const client = await invoicePool().connect();
   let broken = false;
   try {
-    await client.query(write ? 'BEGIN' : 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await client.query(readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
     await client.query('SET LOCAL ROLE invoice_app');
     await client.query('SET LOCAL search_path = invoice_data, pg_catalog');
     await client.query("SET LOCAL statement_timeout = '10s'");
-    await client.query("SELECT set_config('invoice.owner', $1, true)", [id]);
-    if (write) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 364318))', [id]);
-    const result = await storage.run(client, action);
-    await client.query(result.status >= 400 ? 'ROLLBACK' : 'COMMIT');
+    const result = await action(client);
+    await client.query(result instanceof Response && result.status >= 400 ? 'ROLLBACK' : 'COMMIT');
     return result;
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { broken = true; }
     throw error;
   } finally { client.release(broken); }
+}
+
+export async function inPostgresWorkspace(id: string, write: boolean, action: () => Response | Promise<Response>) {
+  if (!accountId(id)) throw new Error('Invalid workspace');
+  return withInvoiceRole(async client => {
+    await client.query("SELECT set_config('invoice.owner', $1, true)", [id]);
+    if (write) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 364318))', [id]);
+    return storage.run(client, action);
+  }, !write);
 }
