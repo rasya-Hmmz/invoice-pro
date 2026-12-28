@@ -24,4 +24,4 @@ export async function proxy(request: NextRequest) {
   } catch { return auth.respond(login(), null); }
 }
 
-export const config = { matcher: ['/', '/ruang-kerja', '/invoices/:path*', '/profil-bisnis/:path*', '/katalog/:path*'] };
+export const config = { matcher: ['/', '/ruang-kerja', '/invoices/:path*', '/pelanggan/:path*', '/profil-bisnis/:path*', '/katalog/:path*'] };

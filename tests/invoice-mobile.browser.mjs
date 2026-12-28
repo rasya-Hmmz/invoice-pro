@@ -1,4 +1,4 @@
-// Run explicitly with node --test tests/invoice-mobile.browser.mjs (installed Chromium required).
+// Run with node --test tests/invoice-mobile.browser.mjs (Chromium and Python with PyMuPDF required).
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { after, before, test } from 'node:test';
+import { withAuthFixture } from './auth-fixture.mjs';
+import { runBeta } from './run-beta.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const windows = process.platform === 'win32';
@@ -100,9 +102,219 @@ async function open(route, selector) {
 }
 async function tap(selector) {
   const point = await evaluate(`(() => { const el = ${query(selector)}; el.scrollIntoView({block:'center'}); const r = el.getBoundingClientRect(); return { x: r.x+r.width/2, y: r.y+r.height/2 }; })()`);
+  if (!await evaluate('navigator.maxTouchPoints')) {
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
+    return;
+  }
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
+
+async function printedPages() {
+  const pdf = await cdp('Page.printToPDF', { preferCSSPageSize: true });
+  const result = spawnSync('python', ['-c', `
+import json, sys, pymupdf
+with pymupdf.open(stream=sys.stdin.buffer.read(), filetype='pdf') as document:
+    pages = []
+    for page in document:
+        for word in page.get_text('words'):
+            if not page.rect.contains(pymupdf.Rect(word[:4])):
+                raise ValueError(f'Page {page.number + 1}: text outside page: {word}')
+        pages.append(' '.join(page.get_text().split()))
+    print(json.dumps(pages))
+`], { input: Buffer.from(pdf.data, 'base64'), encoding: 'utf8' });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+async function followDemo(destination) {
+  const action = `a[href="${destination}"]`;
+  await open('/demo', 'button.invoice-button.primary');
+  assert.equal(await evaluate(`Boolean(${query(action)})`), false);
+  await until(async () => {
+    if (await evaluate(`${query('button.invoice-button.primary')}?.innerText.startsWith('Lunasi')`)) return true;
+    await tap('button.invoice-button.primary');
+    return false;
+  }, 'DP tercatat');
+  assert.match(await evaluate('document.querySelector("[role=status]").innerText'), /Sisa tagihan/);
+  assert.equal(await evaluate(`${query(action)}.innerText`), 'Buat invoice pertama');
+  await tap(action);
+}
+
+test('demo beta mengarah ke halaman masuk setelah DP', async () => {
+  await withAuthFixture('beta', env => runBeta(env, async address => {
+    const local = origin;
+    origin = address;
+    try {
+      await followDemo('/masuk');
+      await until(() => evaluate(`location.pathname === '/masuk' && Boolean(document.querySelector('input[name=password]'))`), 'halaman masuk');
+    } finally {
+      origin = local;
+    }
+  }));
+});
+
+test('demo publik, daftar, konfirmasi, masuk, simpan invoice dan cetak PDF', async () => {
+  await withAuthFixture('public', env => runBeta(env, async address => {
+    const local = origin;
+    origin = address;
+    const enter = async (selector, text) => {
+      await tap(selector);
+      await cdp('Input.insertText', { text });
+    };
+    const ready = selector => until(() => evaluate(`Boolean(${query(selector)} && Object.keys(${query(selector)}).some(k => k.startsWith('__reactProps$')))`), selector);
+    const credentials = async () => {
+      await ready('input[name=password]');
+      await enter('input[name=email]', 'new@example.test');
+      await enter('input[name=password]', 'fixture-only-123');
+      await tap('form.auth-form button.primary');
+    };
+    try {
+        await followDemo('/daftar');
+      await credentials();
+      await ready('a[href="/konfirmasi"]');
+      await tap('a[href="/konfirmasi"]');
+      await ready('input[name=token]');
+      await enter('input[name=token]', '123456');
+      await tap('form.auth-form button.primary');
+      await until(() => evaluate(`location.pathname === '/masuk'`), 'konfirmasi');
+      await credentials();
+      await until(() => evaluate(`location.pathname === '/ruang-kerja'`), 'ruang kerja');
+      await ready('a[href="/invoices/new"]');
+      await tap('a[href="/invoices/new"]');
+      await ready('input[name=client_name]');
+      await enter('input[name=client_name]', 'Studio Contoh');
+      await enter('.item-description input', 'Desain logo');
+      await enter('input[name$=".unit_price"]', '125000');
+      await tap('.mobile-editor-bar button[type=submit]');
+      await until(() => evaluate(`location.pathname !== '/invoices/new' && document.querySelector('.invoice-paper')?.innerText.includes('Studio Contoh')`), 'invoice tersimpan');
+      await cdp('Emulation.setEmulatedMedia', { media: 'print' });
+      const paper = await evaluate('document.querySelector(".invoice-paper").innerText');
+      assert.match(paper, /Studio Contoh/);
+      assert.match(paper, /Desain logo/);
+      assert.match(paper, /125[.,]000/);
+      const pages = await printedPages();
+      assert.equal(pages.length, 1);
+      assert.match(pages[0], /Studio Contoh/);
+      assert.match(pages[0], /Desain logo 1 Rp 125\.000 Rp 125\.000/);
+      assert.match(pages[0], /Total tagihan \(IDR\) Rp 125\.000/);
+    } catch (error) {
+      throw new Error(`${error.message}: ${await evaluate('location.pathname + " " + document.body.innerText.slice(0,500)')}`);
+    } finally {
+      await cdp('Emulation.setEmulatedMedia', { media: 'screen' });
+      origin = local;
+    }
+  }));
+});
+
+test('demo mengarahkan pengguna ke pratinjau invoice pertama setelah DP', async () => {
+  await followDemo('/invoices/new');
+  await until(() => evaluate(`location.pathname === '/invoices/new' && Boolean(document.querySelector('.editor-controls:not(:disabled)'))`), 'editor');
+  await until(async () => {
+    if (await evaluate(`document.activeElement?.id === 'preview-heading'`)) return true;
+    await tap('.mobile-editor-bar button[type=button]');
+    return false;
+  }, 'pratinjau');
+  const pdf = await cdp('Page.printToPDF', { preferCSSPageSize: true });
+  assert.equal(Buffer.from(pdf.data, 'base64').subarray(0, 5).toString(), '%PDF-');
+});
+
+async function printInvoice(route) {
+  if (route) await open(route, '.paper-totals');
+  await cdp('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    return await printedPages();
+  } finally {
+    await cdp('Emulation.setEmulatedMedia', { media: 'screen', features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  }
+}
+
+test('menu pelanggan membuka kontak tersimpan dan riwayat dengan sisa pembayaran', async () => {
+  await open('/pelanggan', 'main a[href="/invoices/new"]');
+  assert.match(await evaluate('document.querySelector("main").innerText'), /Belum ada kontak pelanggan/);
+  const create = (email, country = 'ID') => request('POST', '', {
+    client_name: 'Studio Pelanggan', client_email: email, client_address: 'Jalan QA', client_country_code: country,
+    issue_date: '2025-06-01', due_date: '2025-06-30', items: [{ description: 'Desain', quantity: 1, unit_price: 100 }],
+  }, 201);
+  const sent = await create('one@example.test');
+  await request('PATCH', `/${sent.id}`, { status: 'sent' });
+  await request('POST', `/${sent.id}/payments`, { amount: 25, paid_date: '2025-06-04' }, 201);
+  const draft = await create('one@example.test');
+  const other = await create('one@example.test', 'SG');
+  await open('/ruang-kerja', '.invoice-row');
+  await tap('.workspace-menu-toggle');
+  assert.equal(await evaluate(`Boolean(${query('.invoice-nav[data-open=true] a[href="/pelanggan"]')})`), true, 'Menu Daftar pelanggan');
+  await tap('.invoice-nav a[href="/pelanggan"]');
+  try {
+    await until(() => evaluate('location.pathname === "/pelanggan" && document.querySelectorAll("main > ul > li > details").length === 2'), 'dua kontak terpisah', 25000);
+  } catch (error) {
+    throw new Error(`${error.message}\n${await evaluate('location.pathname + "\\n" + document.body.innerText.slice(0, 1200)')}\n${log.slice(-2500)}`);
+  }
+  const group = 'main > ul > li > details:has(a[href="/invoices/' + sent.id + '"])';
+  await tap(`${group} summary`);
+  const text = await evaluate(`${query(group)}.innerText`);
+  for (const expected of ['Studio Pelanggan', 'one@example.test', 'Jalan QA', draft.invoice_number, sent.invoice_number]) assert.ok(text.includes(expected), `${expected}\n${text}`);
+  assert.match(text, /Sisa tagihan: Rp\s*75\b/);
+  assert.ok(!text.includes(other.invoice_number));
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+  assert.deepEqual(await evaluate('window.qaErrors'), []);
+  await tap(`${group} a[href="/invoices/${sent.id}"]`);
+  await until(() => evaluate(`location.pathname === '/invoices/${sent.id}' && Boolean(document.querySelector('.invoice-paper'))`), 'invoice pelanggan terbuka');
+});
+
+test('tinjauan akhir draf sebelum menandai terkirim, tanpa mengubah status saat kembali mengedit', async () => {
+  const { id, invoice_number } = await request('POST', '', {
+    client_name: 'Klien tinjauan', issue_date: '2026-01-01', due_date: '2026-01-02', tax_rate: 0.1,
+    payment_info: 'Bank QA 123', items: [{ description: 'Desain', quantity: 2, unit_price: 1000 }, { description: 'Cetak', quantity: 1, unit_price: 500 }],
+  }, 201);
+  await open(`/invoices/${id}`, '.lifecycle-send');
+  await tap('.lifecycle-send');
+  await until(() => evaluate('Boolean(document.querySelector("dialog[open]"))'), 'dialog terkirim');
+  const text = await evaluate('document.querySelector("dialog[open]").innerText');
+  for (const value of [invoice_number, 'Klien tinjauan', '2 Januari 2026', 'Desain', 'Cetak', '1.000', '2.000', '500', '10%', '250', '2.750', 'Bank QA 123']) assert.ok(text.includes(value), value);
+  assert.equal(await evaluate('document.activeElement.id'), 'lifecycle-title');
+  assert.equal(await evaluate('document.querySelector("dialog[open]").scrollWidth <= document.querySelector("dialog[open]").clientWidth'), true);
+  await tap('dialog[open] a');
+  await until(() => evaluate(`location.pathname === '/invoices/${id}/edit' && Boolean(document.querySelector('.editor-controls'))`), 'edit draf');
+  assert.equal((await request('GET', `/${id}`)).status, 'draft');
+  assert.deepEqual(await evaluate('window.qaErrors'), []);
+});
+
+test('tinjauan persetujuan harga dan draf terkunci dengan respons API simulasi', async () => {
+  const { id } = await request('POST', '', {
+    client_name: 'Klien QA', issue_date: '2026-01-01', due_date: '2026-01-02',
+    items: [{ description: 'Jasa', quantity: 1, unit_price: 500 }],
+  }, 201);
+  const hook = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const originalFetch = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await originalFetch(...args);
+      if (!response.url.endsWith('/api/invoices/${id}') || !response.ok) return response;
+      const record = await response.json();
+      if (sessionStorage.locked) record.price_approved_at = '2026-01-01T00:00:00Z';
+      const headers = new Headers(response.headers);
+      headers.set('Invoice-Can-Approve', '1');
+      return Response.json(record, { headers });
+    };` });
+  try {
+    const route = `/invoices/${id}`;
+    await open(route, '.lifecycle-send:not(:disabled)');
+    await tap('.lifecycle-send');
+    await until(() => evaluate('document.querySelector("dialog[open] #lifecycle-title")?.innerText.includes("Setujui harga")'), 'persetujuan');
+    assert.match(await evaluate('document.querySelector("dialog[open]").innerText'), /Jasa[\s\S]*Total: Rp\s*500[\s\S]*Belum diisi/);
+    assert.equal(await evaluate('document.querySelector("dialog[open] a").innerText'), 'Edit draf');
+    await evaluate('sessionStorage.locked = "1"');
+    await open(route, '.lifecycle-send');
+    await tap('.lifecycle-send');
+    await until(() => evaluate('document.querySelector("dialog[open] #lifecycle-title")?.innerText.includes("Tandai terkirim")'), 'tinjauan terkunci');
+    assert.equal(await evaluate('document.querySelector("dialog[open] a") === null'), true);
+    assert.equal((await request('GET', `/${id}`)).status, 'draft');
+  } finally {
+    await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: hook.identifier });
+  }
+});
 
 test('kode negara di editor, draf, pratinjau, duplikat dan PDF', async () => {
   const { id } = await request('POST', '', {client_name:'Klien',issue_date:'2026-01-01',due_date:'2026-01-02',items:[{description:'Jasa',quantity:1,unit_price:50}]},201);
@@ -228,13 +440,28 @@ test('an outdated editor keeps its unsaved entry without refreshing it into the 
   assert.equal(await evaluate(`${query(input)}.value`), 'Klien terbaru');
 });
 
+test('workspace adapts to phone, tablet and desktop widths', async () => {
+  const id = await sentInvoice();
+  try {
+    for (const [route, selector] of [['/ruang-kerja', '.invoice-row'], ['/invoices/new', '.editor-controls'], [`/invoices/${id}`, '.paper-totals'], ['/pelanggan', 'main h1'], ['/profil-bisnis', 'main form'], ['/katalog', 'main form'], ['/invoices/berulang', '#recurring-create']]) {
+      await open(route, selector);
+      for (const width of [320, 768, 1024, 1366]) {
+        await cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 1000 });
+        assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true, `${route} at ${width}px`);
+      }
+    }
+  } finally {
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  }
+});
+
 test('Perlu ditagih shows oldest first with total and balance', async () => {
   const oldest = await sentInvoice('2025-06-02');
   const next = await sentInvoice();
   await request('POST', `/${next}/payments`, { amount: 50, paid_date: '2025-06-04' }, 201);
   await open('/ruang-kerja', '.invoice-row');
-  await tap('.invoice-index > button');
-  await until(() => evaluate('document.querySelector(".list-filters select").value === "overdue"'), 'overdue filter');
+  await tap('[data-collection="due_now"]');
+  await until(() => evaluate('document.querySelector(".list-filters select").value === "due_now"'), 'overdue filter');
   assert.equal(await evaluate('Number(document.querySelector(".invoice-rows li").dataset.invoiceId)'), oldest);
   assert.match(await evaluate('document.querySelector(".row-total").innerText'), /100,01\s*Sisa Rp\s*100,01/);
   assert.match(await evaluate(`document.querySelector('[data-invoice-id="${next}"] .row-total').innerText`), /100,01\s*Sisa Rp\s*50,01/);
@@ -245,8 +472,8 @@ test('Perlu ditagih opens the selected reminder without leaving the list', async
   const invoice = await request('POST', `/${id}/payments`, { amount: 25, paid_date: '2025-06-04' }, 201);
   const button = `[data-invoice-id="${id}"] button`;
   await open('/ruang-kerja', '.invoice-row');
-  await tap('.invoice-index > button');
-  await until(() => evaluate('document.querySelector(".list-filters select").value === "overdue"'), 'overdue filter');
+  if (await evaluate('document.querySelector(".list-filters select").value !== "due_now"')) await tap('[data-collection="due_now"]');
+  await until(() => evaluate('document.querySelector(".list-filters select").value === "due_now"'), 'overdue filter');
   assert.equal(await evaluate(`${query(button)}?.innerText`), 'Salin pengingat');
   await tap(button);
   await until(() => evaluate('Boolean(document.querySelector(".reminder-dialog[open]"))'), 'reminder dialog');
@@ -256,6 +483,96 @@ test('Perlu ditagih opens the selected reminder without leaving the list', async
   await tap('.reminder-dialog button');
   await until(() => evaluate(`document.activeElement === ${query(button)}`), 'return focus');
   assert.equal(await evaluate('location.pathname'), '/ruang-kerja');
+});
+
+test('collection and aging filter outstanding invoices on mobile', async () => {
+  const date = days => {
+    const now = new Date();
+    now.setDate(now.getDate() + days);
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+  const today = await sentInvoice(date(0));
+  const next = await sentInvoice(date(7));
+  const future = await sentInvoice(date(8));
+  const overdue = await sentInvoice(date(-35));
+  await request('POST', `/${today}/payments`, { amount: 25, paid_date: date(0) }, 201);
+  await open('/ruang-kerja', '[data-collection="due_today"]');
+  if (await evaluate('Boolean(document.querySelector(".list-reset"))')) await tap('.list-reset');
+  await until(() => evaluate(`Boolean(${query(`[data-invoice-id="${future}"]`)})`), 'unfiltered invoices');
+  assert.match(await evaluate(`${query(`[data-invoice-id="${today}"] .row-due`)}.innerText`), /Jatuh tempo · Hari ini/);
+  assert.match(await evaluate(`${query(`[data-invoice-id="${future}"] .row-total`)}.innerText`), /Sisa Rp\s*100,01/);
+  const ids = () => evaluate('[...document.querySelectorAll(".invoice-rows li")].map(row => Number(row.dataset.invoiceId))');
+  const actions = '.workspace-heading-actions';
+  assert.match(await evaluate(`${query(actions)}.innerText`), /Buat invoice\s+Katalog item\s+Invoice berulang/s);
+  assert.ok((await ids()).includes(overdue));
+  assert.equal(await evaluate('document.querySelector(".invoice-row").offsetTop < document.querySelector(".collection-summary").offsetTop'), true);
+  const filter = async key => {
+    const selector = `[data-collection="${key}"]`;
+    await tap(selector);
+    await until(() => evaluate(`${query(selector)}.getAttribute('aria-pressed') === 'true'`), key);
+  };
+  await filter('due_today');
+  assert.deepEqual(await ids(), [today]);
+  assert.match(await evaluate('document.querySelector(".row-total").innerText'), /Sisa Rp\s*75,01/);
+  await filter('due_week');
+  assert.deepEqual(await ids(), [next]);
+  await tap('.collection-aging summary');
+  await filter('aging_current');
+  assert.deepEqual(await ids(), [today, next, future]);
+  await filter('aging_31_60');
+  assert.deepEqual(await ids(), [overdue]);
+  await open('/ruang-kerja', '[data-collection="aging_31_60"][aria-pressed="true"]');
+  assert.equal(await evaluate('document.querySelector(".collection-aging").open'), true);
+  assert.deepEqual(await ids(), [overdue]);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+  await tap('.list-reset');
+  await until(async () => (await ids()).includes(future), 'cleared collection filter');
+  assert.deepEqual(await evaluate('window.qaErrors'), []);
+});
+
+test('recurring workflow confirms a draft, persists pause and replays the same period', async () => {
+  const source = await request('POST', '', { client_name: 'Klien jadwal QA', issue_date: '2025-01-01', due_date: '2025-01-04',
+    items: [{ description: 'Langganan QA', quantity: 1, unit_price: 125 }] }, 201);
+  const firstDate = '2025-01-31';
+  const row = `[data-recurring-source="${source.id}"]`;
+  await open('/ruang-kerja', 'a[href="/invoices/berulang"]');
+  await tap('a[href="/invoices/berulang"]');
+  await until(() => evaluate('location.pathname === "/invoices/berulang" && Boolean(document.querySelector("select[name=sourceId]"))'), 'recurring form');
+  await evaluate(`(() => { const select = document.querySelector('select[name=sourceId]'); select.value = '${source.id}'; select.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('input[name=firstDate]').value = '${firstDate}'; })()`);
+  await tap('form button[type=submit]');
+  await until(() => evaluate(`Boolean(${query(`${row} [data-generate]`)})`), 'saved schedule');
+  const drafts = '.workspace-heading-actions a[href="/invoices/berulang"]';
+  await open('/ruang-kerja', drafts);
+  await until(() => evaluate(`${query(drafts)}.innerText.includes('(1)')`), 'one actionable schedule');
+  await tap(drafts);
+  await until(() => evaluate(`Boolean(${query(`${row} [data-generate]`)})`), 'manual generation');
+  assert.equal((await request('GET', '/recurring')).schedules.find(s => s.source_id === source.id).last_invoice_id, null);
+  await tap(`${row} [data-generate]`);
+  await until(() => evaluate(`Boolean(${query(`${row} [data-confirm-generation]`)})`), 'draft confirmation');
+  assert.equal((await request('GET', '/recurring')).schedules.find(s => s.source_id === source.id).last_invoice_id, null);
+  await tap(`${row} [data-confirm-generation]`);
+  const draftLink = 'p[role=status] a';
+  const link = await until(() => evaluate(`${query(draftLink)}?.getAttribute('href')`), 'generated draft link');
+  const id = Number(link.split('/').at(-1));
+  await tap(draftLink);
+  await until(() => evaluate(`location.pathname === ${JSON.stringify(link)} && Boolean(document.querySelector('.invoice-paper'))`), 'generated invoice');
+  const invoice = await request('GET', `/${id}`);
+  assert.equal(invoice.issue_date, firstDate);
+  assert.equal(invoice.due_date, '2025-02-03');
+  assert.equal(invoice.status, 'draft');
+  assert.equal(invoice.price_approved_at, '');
+  assert.deepEqual(invoice.payments, []);
+  assert.deepEqual(await request('POST', '/recurring', { action: 'generate', sourceId: source.id, occurrence: firstDate, status: 'sent', price_approved_at: '2025-01-31' }), { kind: 'replayed', invoiceId: id });
+  await open('/invoices/berulang', `${row} [data-generate]`);
+  assert.equal(await evaluate(`${query(`${row} time`)}.dateTime`), '2025-02-28');
+  await tap(`${row} .document-actions button:not([data-generate])`);
+  await until(() => evaluate(`${query(row)}.innerText.includes('Dijeda') && !${query(`${row} [data-generate]`)}`), 'paused schedule');
+  await open('/invoices/berulang', row);
+  assert.match(await evaluate(`${query(row)}.innerText`), /Dijeda/);
+  await open('/ruang-kerja', drafts);
+  await until(() => evaluate(`${query(drafts)}.innerText.includes('(0)')`), 'paused schedule excluded');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+  assert.deepEqual(await evaluate('window.qaErrors'), []);
 });
 
 test('secondary reminder lives in Lainnya and opens without the mobile keyboard', async () => {
@@ -296,6 +613,8 @@ test('mobile invoice details offer payment history before the document', async (
   await tap('.payment-history > summary');
   assert.equal(await evaluate(`document.querySelector('.payment-history').open`), true);
   assert.match(await evaluate(`document.querySelector('.payment-history').innerText`), /40,02/);
+  assert.match(await evaluate(`document.querySelector('.payment-history summary').innerText`), /Riwayat aktivitas/);
+  assert.doesNotMatch(await evaluate(`document.querySelector('.payment-history li time').innerText`), /UTC|00:00/);
   assert.equal(await evaluate(`(() => { const [date, amount, correct] = document.querySelector('.payment-history li').children;
     return date.offsetLeft === amount.offsetLeft && correct.offsetLeft > amount.offsetLeft;
   })()`), true);
@@ -340,4 +659,232 @@ test('paid invoices prioritize the receipt and keep print accessible on the rece
   const invoicePdf = await cdp('Page.printToPDF', { preferCSSPageSize: true });
   assert.match(Buffer.from(invoicePdf.data, 'base64').toString('latin1', 0, 8), /^%PDF/);
   assert.deepEqual(await evaluate('window.qaErrors'), []);
+});
+
+test('PDF 36 item mempertahankan urutan, harga dan judul kolom di dua halaman', async () => {
+  const items = Array.from({ length: 36 }, (_, index) => ({
+    description: `Desain logo ${100 + index}`, quantity: 1, unit_price: 125000,
+  }));
+  const { id } = await request('POST', '', {
+    client_name: 'Studio Contoh', issue_date: '2025-06-01', due_date: '2025-06-30', items,
+  }, 201);
+  const pages = await printInvoice(`/invoices/${id}`);
+  assert.equal(pages.length, 2);
+  for (const page of pages) assert.match(page, /Barang \/ jasa Kuantitas Harga satuan Jumlah/);
+  assert.match(pages[0], /Studio Contoh/);
+  assert.deepEqual(pages.join(' ').match(/Desain logo \d+ 1 Rp 125\.000 Rp 125\.000/g),
+    items.map(item => `${item.description} 1 Rp 125.000 Rp 125.000`));
+  assert.match(pages[1], /Total tagihan \(IDR\) Rp 4\.500\.000/);
+});
+
+test('PDF DP, pelunasan dan kuitansi sesuai riwayat pembayaran', async () => {
+  const { id, invoice_number } = await request('POST', '', {
+    client_name: 'Studio Contoh', sender_name: 'Studio QA', issue_date: '2025-06-01', due_date: '2025-06-30',
+    items: [{ description: 'Desain logo', quantity: 1, unit_price: 125000 }],
+  }, 201);
+  const route = `/invoices/${id}`;
+  await request('PATCH', `/${id}`, { status: 'sent' });
+  await request('POST', `/${id}/payments`, { amount: 50000, paid_date: '2025-06-04' }, 201);
+  const partial = await printInvoice(route);
+  assert.match(partial.join(' '), /Total tagihan \(IDR\) Rp 125\.000 Sudah dibayar Rp 50\.000 Sisa tagihan Rp 75\.000/);
+  await request('POST', `/${id}/payments`, { amount: 75000, paid_date: '2025-06-05' }, 201);
+  const paid = await printInvoice(route);
+  assert.match(paid.join(' '), /Sudah dibayar Rp 125\.000 Sisa tagihan Rp 0\b/);
+  await tap('.payment-history > summary');
+  const history = await evaluate(`Array.from(document.querySelectorAll('.payment-history li'), row => row.innerText)`);
+  const amounts = history.map(row => Number(row.match(/Rp\s*([\d.]+)/)[1].replaceAll('.', '')));
+  assert.deepEqual(amounts.sort((a, b) => a - b), [50000, 75000]);
+  const receipt = await printInvoice(`${route}/receipt`);
+  assert.equal(receipt.length, 1);
+  assert.ok(receipt[0].includes(`Kuitansi Invoice ${invoice_number}`));
+  assert.match(receipt[0], /Tanggal pelunasan 5 Juni 2025/);
+  assert.match(receipt[0], /DITERIMA DARI Studio Contoh/);
+  const total = Number(receipt[0].match(/Total diterima Rp ([\d.]+)/)[1].replaceAll('.', ''));
+  assert.equal(total, amounts.reduce((sum, amount) => sum + amount, 0));
+
+  await open(route, '.payment-history > summary');
+  await tap('.payment-history > summary');
+  const settlement = '.payment-history li:last-child';
+  assert.match(await evaluate(`${query(settlement)}.innerText`), /75\.000/);
+  await tap(`${settlement} button`);
+  await until(() => evaluate('Boolean(document.querySelector("dialog[open] #remove-payment-title"))'), 'correction dialog');
+  await tap('dialog[open] textarea');
+  await cdp('Input.insertText', { text: 'Salah catat pelunasan' });
+  await tap('dialog[open] button:last-child');
+  await until(() => evaluate('Boolean(document.querySelector(".payment-void-label"))'), 'correction visible');
+  const corrected = await printInvoice(route);
+  assert.match(corrected.join(' '), /Sudah dibayar Rp 50\.000 Sisa tagihan Rp 75\.000/);
+  await open(`${route}/receipt`, '[role=alert]');
+  assert.match(await evaluate('document.querySelector("[role=alert]").innerText'), /Kuitansi belum tersedia/);
+  assert.equal(await evaluate('document.querySelector(".invoice-paper")'), null);
+
+  await open(route, '.payment-action');
+  await tap('.payment-action');
+  await until(() => evaluate('Boolean(document.querySelector("dialog[open] #payment-title"))'), 'payment dialog');
+  assert.equal(await evaluate('document.querySelector("input[name=amount]").value'), '75000');
+  await tap('dialog[open] button[type=submit]');
+  await until(() => evaluate('!document.querySelector("dialog[open]")'), 'payment save');
+  const settled = await request('GET', `/${id}`);
+  assert.equal(settled.status, 'paid');
+  assert.equal(settled.balance_due, 0);
+  assert.deepEqual(settled.payments.map(payment => [payment.amount, Boolean(payment.voided_at)]),
+    [[50000, false], [75000, true], [75000, false]]);
+  await tap('.payment-history > summary');
+  assert.match(await evaluate('document.querySelector(".payment-history").innerText'), /Salah catat pelunasan/);
+  assert.match(await evaluate('document.querySelector(".payment-void-label").closest("li").innerText'), /75\.000[\s\S]*Dikoreksi/);
+  const updated = await printInvoice(route);
+  assert.match(updated.join(' '), /Sudah dibayar Rp 125\.000 Sisa tagihan Rp 0\b/);
+  const restored = await printInvoice(`${route}/receipt`);
+  assert.ok(restored[0].includes(`Kuitansi Invoice ${invoice_number}`));
+  assert.match(restored[0], /Total diterima Rp 125\.000\b/);
+  assert.deepEqual(await evaluate('window.qaErrors'), []);
+});
+
+test('Penagihan lewat jatuh tempo sampai lunas dan cetak kuitansi di tiga layar', async t => {
+  try {
+    for (const [width, height] of [[390, 844], [768, 1024], [1366, 768]]) {
+      await t.test(`${width}x${height}`, async () => {
+        const mobile = width < 1000;
+        await cdp('Emulation.setTouchEmulationEnabled', { enabled: mobile });
+        await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+        const id = await sentInvoice();
+        const row = `[data-invoice-id="${id}"]`;
+        const filter = '[data-collection="due_now"]';
+        const checkLayout = async () => {
+          assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true);
+          assert.deepEqual(await evaluate('window.qaErrors'), []);
+        };
+        const checkReminder = async (invoice, balance) => {
+          await open('/ruang-kerja', filter);
+          if (await evaluate(`${query(filter)}.getAttribute('aria-pressed') !== 'true'`)) await tap(filter);
+          await until(() => evaluate(`Boolean(${query(`${row} button`)})`), 'tagihan lewat jatuh tempo');
+          assert.match(await evaluate(`${query(row)}.innerText`), /Lewat jatuh tempo/);
+          assert.match(await evaluate(`${query(`${row} .row-total small`)}.innerText`), balance);
+          await tap(`${row} button`);
+          await until(() => evaluate('Boolean(document.querySelector(".reminder-dialog[open]"))'), 'pengingat');
+          const message = await evaluate('document.querySelector(".reminder-dialog textarea").value');
+          assert.ok(message.includes(invoice.invoice_number));
+          const label = invoice.balance_due < invoice.total ? 'Sisa tagihan:' : 'Total tagihan:';
+          assert.match(message.split('\n').find(line => line.startsWith(label)) ?? '', balance);
+          await checkLayout();
+          await tap('.reminder-dialog button');
+          await until(() => evaluate('!document.querySelector("dialog[open]")'), 'tutup pengingat');
+        };
+        await checkReminder(await request('GET', `/${id}`), /Rp\s*100,01/);
+        await tap(`${row} .invoice-row`);
+        await until(() => evaluate('Boolean(document.querySelector(".payment-action"))'), 'detail tagihan');
+        await tap('.payment-action');
+        await until(() => evaluate('Boolean(document.querySelector("dialog[open] #payment-title"))'), 'pembayaran');
+        await checkLayout();
+        await tap('input[name=amount]');
+        await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+        await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+        await cdp('Input.insertText', { text: '25' });
+        assert.equal(await evaluate('document.querySelector("input[name=amount]").value'), '25');
+        await tap('dialog[open] button[type=submit]');
+        await until(() => evaluate('document.querySelector(".detail-balance")?.innerText.includes("75,01")'), 'sisa pembayaran');
+        await checkLayout();
+        const updated = await request('GET', `/${id}`);
+        assert.equal(updated.balance_due, 75.01);
+        await checkReminder(updated, /Rp\s*75,01/);
+        await tap(`${row} .invoice-row`);
+        await until(() => evaluate('Boolean(document.querySelector(".payment-action"))'), 'detail setelah DP');
+        await tap('.payment-action');
+        await until(() => evaluate('Boolean(document.querySelector("dialog[open] #payment-title"))'), 'pelunasan');
+        assert.equal(await evaluate('document.querySelector("input[name=amount]").value'), '75.01');
+        await tap('dialog[open] button[type=submit]');
+        const receipt = `a[href="/invoices/${id}/receipt"]`;
+        await until(() => evaluate(`Boolean(${query(receipt)})`), 'kuitansi tersedia');
+        assert.match(await evaluate('document.querySelector(".document-meta").innerText'), /Lunas/);
+        const paid = await request('GET', `/${id}`);
+        assert.equal(paid.status, 'paid');
+        assert.equal(paid.balance_due, 0);
+        assert.equal(paid.amount_paid, 100.01);
+        await checkLayout();
+        await tap(receipt);
+        await until(() => evaluate('Boolean(document.querySelector(\'article[aria-label="Dokumen kuitansi"]\'))'), 'dokumen kuitansi');
+        await checkLayout();
+        await evaluate('window.print = () => { window.qaPrinted = true; }');
+        await tap('.detail-actions button.primary');
+        assert.equal(await evaluate('window.qaPrinted'), true);
+        const pages = await printInvoice();
+        assert.equal(pages.length, 1);
+        assert.ok(pages[0].includes(`Kuitansi Invoice ${paid.invoice_number}`));
+        assert.match(pages[0], /DITERIMA DARI Klien QA/);
+        assert.match(pages[0], /Total diterima Rp\s*100,01/);
+        await open('/ruang-kerja', `${filter}[aria-pressed="true"]`);
+        await until(() => evaluate('Boolean(document.querySelector(".invoice-row, .list-count"))'), 'daftar tagihan dimuat');
+        assert.equal(await evaluate(`Boolean(${query(row)})`), false);
+        await checkLayout();
+        await tap(filter);
+        await until(() => evaluate('document.querySelector(".list-filters select")?.value === ""'), 'semua status');
+        await until(() => evaluate(`Boolean(${query(row)})`), 'invoice muncul lagi di daftar');
+        const settledRow = await evaluate(`${query(row)}.innerText`);
+        assert.ok(settledRow.includes(paid.invoice_number));
+        assert.match(settledRow, /Lunas/);
+        await checkLayout();
+      });
+    }
+  } finally {
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  }
+});
+
+test('invoice pertama: demo, PDF dan Tandai terkirim di tiga layar', async t => {
+  try {
+    for (const [width, height] of [[390, 844], [768, 1024], [1366, 768]]) {
+      await t.test(`${width}x${height}`, async () => {
+        const mobile = width < 1000;
+        await cdp('Emulation.setTouchEmulationEnabled', { enabled: mobile });
+        // Each viewport represents a new visitor to the isolated local server.
+        await cdp('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
+        await evaluate('sessionStorage.clear()');
+        await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+        const checkLayout = async () => {
+          assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true);
+          assert.deepEqual(await evaluate('window.qaErrors'), []);
+        };
+        await followDemo('/invoices/new');
+        await until(() => evaluate('Boolean(document.querySelector(".editor-controls:not(:disabled)"))'), 'editor');
+        const client = `Studio ${width}`;
+        for (const [selector, text] of [['input[name=client_name]', client], ['.item-description input', 'Desain logo'], ['input[name$=".unit_price"]', '125000']]) {
+          await tap(selector);
+          assert.equal(await evaluate(`document.activeElement === ${query(selector)}`), true, selector);
+          await cdp('Input.insertText', { text });
+        }
+        if (width < 681) await tap('.mobile-editor-bar button[type=button]');
+        await until(() => evaluate(`${query('#invoice-preview')}?.innerText.includes('${client}')`), 'pratinjau');
+        assert.match(await evaluate(`${query('#invoice-preview')}.innerText`), /125[.,]000/);
+        await checkLayout();
+        if (width < 681) await tap('.mobile-preview-back');
+        await tap(width < 681 ? '.mobile-editor-bar button[type=submit]' : '.editor-inline-actions button[type=submit]');
+        await until(() => evaluate('Boolean(document.querySelector(".lifecycle-send"))'), 'draf tersimpan')
+          .catch(async error => { throw new Error(`${error.message}: ${await evaluate('document.body.innerText.slice(0, 900)')}`); });
+        await checkLayout();
+        assert.match(await evaluate(`${query('.document-meta')}.innerText`), /Draf/);
+        assert.match(await evaluate(`${query('.detail-notice')}.innerText`), /kirim sendiri.*Tandai terkirim/);
+        await evaluate('window.print = () => { window.qaPrinted = true; }');
+        await tap('.detail-actions button.primary');
+        assert.equal(await evaluate('window.qaPrinted'), true);
+        const pages = await printInvoice();
+        assert.equal(pages.length, 1);
+        assert.ok(pages[0].includes(client));
+        assert.match(pages[0], /Desain logo 1 Rp 125\.000 Rp 125\.000/);
+        await tap('.lifecycle-send');
+        await until(() => evaluate('Boolean(document.querySelector("dialog[open] #lifecycle-title"))'), 'konfirmasi');
+        assert.match(await evaluate(`${query('dialog[open]')}.innerText`), /Aplikasi tidak mengirim pesan/);
+        await checkLayout();
+        await tap('dialog[open] button[type=submit]');
+        await until(() => evaluate('Boolean(document.querySelector(".payment-action"))'), 'Catat pembayaran');
+        await checkLayout();
+        assert.match(await evaluate(`${query('.document-meta')}.innerText`), /Terkirim/);
+        const id = await evaluate('location.pathname.split("/").pop()');
+        assert.equal((await request('GET', `/${id}`)).status, 'sent');
+      });
+    }
+  } finally {
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  }
 });

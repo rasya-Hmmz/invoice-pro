@@ -1,7 +1,7 @@
 import { validCountry } from './invoice-country';
 
 const requiredMessages: Record<string, string> = {
-  client_name: 'Isi nama klien.',
+  client_name: 'Isi nama pelanggan.',
   issue_date: 'Pilih tanggal terbit.',
   due_date: 'Pilih tanggal jatuh tempo.',
   description: 'Isi deskripsi item.',

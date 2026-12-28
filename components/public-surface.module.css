@@ -7,6 +7,13 @@
 
   .landing > :global(.welcome-nav) {
     gap: 0 16px;
+    flex-wrap: wrap;
+  }
+
+  @media (min-width: 481px) and (max-width: 760px) {
+    .landing :global(.welcome-links) { justify-content: flex-start; }
+    .landing :global(.welcome-grid) { max-width: 600px; margin-inline: auto; }
+    .landing :global(.welcome-actions) > :global(.invoice-button) { flex: 1 1 auto; }
   }
 
   .landing :global(.welcome-links) > a:not(:global(.invoice-button)) {
@@ -33,8 +40,17 @@
     border: 1px solid var(--line);
   }
 
+  .landing :global(.welcome-overview) {
+    margin-block: 24px;
+    row-gap: 20px;
+  }
+
+  .landing :global(.welcome-overview) li p {
+    font-size: .94rem;
+  }
+
   .landing :global(.welcome-faq) {
-    margin-inline: auto;
+    max-width: none;
   }
 
   .landing :global(.welcome-how) {
@@ -121,13 +137,32 @@
     text-underline-offset: 4px;
   }
 
-  .helpTopics {
-    gap: 0;
+  .reading > :global(.auth-frame):has(.helpTopics) {
+    width: min(100%, 960px);
   }
 
-  .helpTopics > section:not(:global(.support-contact)) {
+  .helpTopics {
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guides section {
     border-top: 1px solid var(--line);
     padding-block-start: 12px;
+  }
+
+  .helpTopics :global(.support-contact) {
+    align-content: start;
+    scroll-margin-top: 20px;
+  }
+
+  @media (min-width: 800px) {
+    .helpTopics {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      align-items: start;
+      gap: 32px;
+    }
+    .reportJump { display: none; }
   }
 
   .helpTopics section h2 {
@@ -155,8 +190,23 @@
   }
 
   .helpTopics :global(.support-contact) {
+    padding: clamp(16px, 4vw, 24px);
+    gap: 10px;
+  }
+
+  .helpTopics :global(.support-contact) form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin-top: 8px;
-    padding: 14px;
+  }
+
+  .helpTopics :global(.support-contact) form p:empty {
+    display: none;
+  }
+
+  .helpTopics :global(.support-contact) form p[id] {
+    font-size: .82rem;
+    margin-top: -6px;
   }
 }
 
@@ -169,13 +219,23 @@
 
   .landing :global(.welcome-links) {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 4px;
     width: 100%;
   }
 
+  .landing :global(.welcome-links) > a[aria-current='page'] {
+    display: none;
+  }
+
   .landing :global(.welcome-links) > a {
+    grid-column: span 2;
+    justify-content: center;
     text-align: center;
+  }
+
+  .landing :global(.welcome-links) > :global(.invoice-button) {
+    grid-column: span 3;
   }
 
   .landing :global(.welcome-grid) {
@@ -188,6 +248,11 @@
 
   .landing :global(.welcome-actions) {
     margin-block-start: 18px;
+    justify-content: stretch;
+  }
+
+  .landing :global(.welcome-actions) > :global(.invoice-button) {
+    width: 100%;
   }
 
   .authArea :global(.auth-heading) {

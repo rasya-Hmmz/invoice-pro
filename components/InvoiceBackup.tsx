@@ -73,6 +73,7 @@ export default function InvoiceBackup({ onRestored }: { onRestored: () => void }
     <summary><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="4" rx="1" /><path d="M4 8v7a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8M8 11h4" /></svg><span>Cadangan data</span></summary>
     <div className="backup-content">
       <p>Cadangan memuat invoice tersimpan dan riwayat pembayaran, bukan profil bisnis, katalog, atau draf yang belum disimpan. Invoice yang nomornya sudah ada tidak ditimpa.</p>
+      <p>File JSON menyertakan invoice yang sudah dibuat dari jadwal. Jadwal invoice berulang dan riwayat periodenya tidak ikut dicadangkan atau dipulihkan.</p>
       {accountProfiles && <p>Draf yang disetujui tetap terkunci. Gunakan file asli dari ruang kerja yang sama. Cadangan lama tanpa bukti persetujuan tidak dapat memulihkan draf tersebut.</p>}
       <p className="backup-limit">{`Batas unggah: ${limitLabel} per file`}</p>
       <div className="document-actions">

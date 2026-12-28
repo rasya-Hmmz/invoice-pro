@@ -71,7 +71,7 @@ export default function ClientNameInput({ value, error, onChange, onSelect }: { 
   }
 
   return <div className="client-suggestions">
-    <label htmlFor={`${id}-name`}>Nama klien</label>
+    <label htmlFor={`${id}-name`}>Nama pelanggan</label>
     <input id={`${id}-name`} name="client_name" aria-invalid={error ? true : undefined} required value={value} placeholder="Nama orang atau perusahaan" maxLength={160} autoComplete="off"
       role="combobox" aria-describedby={error ? `${id}-error ${id}-note` : `${id}-note`} aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? `${id}-options` : undefined}
       aria-activedescendant={expanded && contacts[active] ? `${id}-option-${active}` : undefined}
@@ -85,13 +85,13 @@ export default function ClientNameInput({ value, error, onChange, onSelect }: { 
       }}
       onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setActive(-1); }} onKeyDown={keyboard} />
     {error && <p id={`${id}-error`} className="editor-field-error">{error}</p>}
-    {expanded && <ul className="client-options" id={`${id}-options`} role="listbox" aria-label="Klien dari riwayat" ref={list}>
+    {expanded && <ul className="client-options" id={`${id}-options`} role="listbox" aria-label="Pelanggan dari riwayat" ref={list}>
       {contacts.map((contact, index) => <li key={index} id={`${id}-option-${index}`} role="option" aria-selected={index === active}
         onPointerDown={event => event.preventDefault()} onClick={() => choose(contact)}>
         <strong>{contact.client_name}</strong>
         {(contact.client_email || contact.client_address) && <span>{[contact.client_email, contact.client_address].filter(Boolean).join(' · ')}</span>}
       </li>)}
     </ul>}
-    <p className="client-suggestion-note" id={`${id}-note`} role="status">{selected === value ? 'Kontak disalin ke Detail tambahan.' : current?.failed ? 'Riwayat belum bisa dimuat. Isi manual.' : current && !expanded ? 'Klien tidak ditemukan. Lanjut isi manual.' : ''}</p>
+    <p className="client-suggestion-note" id={`${id}-note`} role="status">{selected === value ? 'Kontak disalin ke Detail tambahan.' : current?.failed ? 'Riwayat belum bisa dimuat. Isi manual.' : current && !expanded ? 'Pelanggan tidak ditemukan. Lanjut isi manual.' : ''}</p>
   </div>;
 }

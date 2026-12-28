@@ -60,7 +60,7 @@ export default function RecordPayment({ invoice, onSaved }: { invoice: InvoiceWi
       <h2 ref={title} id="payment-title" tabIndex={-1}>{alreadyPaid ? 'Catat tanggal pembayaran' : canRecord ? 'Catat pembayaran' : 'Tandai invoice lunas?'}</h2>
       <p>{canRecord ? `Sisa tagihan ${formatMoney(remaining)}. Isi nominal yang benar-benar diterima.` : `${invoice.invoice_number}. Masukkan tanggal pembayaran diterima.`}</p>
       <form onSubmit={save} className="invoice-form payment-form">
-        {canRecord && <label>Nominal masuk (Rp) <input name="amount" type="number" inputMode="decimal" min="0.01" max={remaining} step="0.01" required disabled={pending} value={amount}
+        {canRecord && <label>Jumlah yang diterima (Rp) <input name="amount" type="number" inputMode="decimal" min="0.01" max={remaining} step="0.01" required disabled={pending} value={amount}
           onChange={event => { setAmount(event.target.value); requestKey.current = ''; }} /></label>}
         <label>Tanggal pembayaran <input name="paid_date" type="date" required disabled={pending} value={date}
           onChange={event => { setDate(event.target.value); requestKey.current = ''; }} /></label>

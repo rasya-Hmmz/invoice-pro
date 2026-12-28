@@ -4,20 +4,34 @@ import { connection } from 'next/server';
 import { mode } from '@/lib/beta-config';
 import GuideSteps from '@/components/GuideSteps';
 import AuthCard from '@/components/AuthCard';
+import SupportForm from '@/components/SupportForm';
 import styles from '@/components/public-surface.module.css';
 
 export const metadata = { title: 'Bantuan' };
 
-const supportEmail = process.env.INVOICE_SUPPORT_EMAIL?.trim() ?? '';
-const supportReady = /^[a-z0-9][a-z0-9._+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(supportEmail) && supportEmail.length <= 254;
-
 export default function Page() {
   return <AuthCard label="PUSAT BANTUAN" title="Bantuan" description="Langkah cepat saat akun atau invoice bermasalah." reading currentPage="/bantuan">
     <div className={`public-info ${styles.helpTopics}`}>
-      <Suspense fallback={<p role="status">Memuat…</p>}><Topics /></Suspense>
-      <section className="support-contact"><h2>Butuh bantuan langsung?</h2>{supportReady ? <><p>Ceritakan kendalanya tanpa menyertakan kata sandi, kode email, atau data pelanggan.</p><a className="invoice-button support-email" href={`mailto:${supportEmail}`}><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="m3.5 6 6.5 5 6.5-5"/></svg>Kirim email bantuan</a></> : <p>Kontak dukungan belum tersedia. Jangan bagikan kata sandi, kode email, atau file invoice melalui kanal yang tidak Anda kenal.</p>}</section>
+      <a className={`invoice-button ${styles.reportJump}`} href="#laporan">Laporkan masalah</a>
+      <div className={styles.guides}>
+        <Suspense fallback={<p role="status">Memuat…</p>}><Topics /></Suspense>
+      </div>
+      <section id="laporan" className="support-contact" tabIndex={-1} aria-labelledby="report-title">
+        <h2 id="report-title">Laporkan masalah</h2>
+        <p>Jangan sertakan kata sandi, kode verifikasi, atau data pelanggan.</p>
+        <Suspense fallback={<p role="status">Memuat formulir…</p>}><Contact /></Suspense>
+      </section>
     </div>
   </AuthCard>;
+}
+
+async function Contact() {
+  await connection();
+  const { INVOICE_SUPPORT_EMAIL, RESEND_API_KEY, RESEND_FROM } = process.env;
+  if (!INVOICE_SUPPORT_EMAIL?.trim()) return <p>Layanan bantuan belum tersedia.</p>;
+  const address = INVOICE_SUPPORT_EMAIL.trim();
+  if (!/^[a-z0-9][a-z0-9._+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(address)) return <p>Layanan bantuan belum tersedia.</p>;
+  return <SupportForm fallbackEmail={RESEND_API_KEY?.trim() && RESEND_FROM?.trim() ? undefined : address} />;
 }
 
 async function Topics() {

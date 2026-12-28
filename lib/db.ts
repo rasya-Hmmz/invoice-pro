@@ -65,6 +65,24 @@ export function getDb(): DatabaseSync {
       invoice_id INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS invoice_recurring_schedules (
+      source_id INTEGER PRIMARY KEY REFERENCES invoices(id),
+      source_number TEXT NOT NULL,
+      client_name TEXT NOT NULL,
+      frequency TEXT NOT NULL CHECK (frequency IN ('weekly','monthly')),
+      first_date TEXT NOT NULL,
+      next_date TEXT NOT NULL,
+      due_days INTEGER NOT NULL CHECK (due_days >= 0),
+      paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0,1)),
+      template TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS invoice_recurring_runs (
+      source_id INTEGER NOT NULL REFERENCES invoice_recurring_schedules(source_id),
+      occurrence_date TEXT NOT NULL,
+      invoice_id INTEGER NOT NULL UNIQUE,
+      PRIMARY KEY (source_id, occurrence_date)
+    );
+
     CREATE TABLE IF NOT EXISTS catalog_items (
       id TEXT NOT NULL PRIMARY KEY,
       name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 240),

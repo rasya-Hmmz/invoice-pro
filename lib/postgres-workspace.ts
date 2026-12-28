@@ -9,14 +9,20 @@ export const postgresWorkspace = () => storage.getStore();
 
 export const postgresUrl = () => postgresConnection(process.env.INVOICE_DATABASE_URL, process.env.INVOICE_DATABASE_CA);
 
-export async function inPostgresWorkspace(id: string, write: boolean, action: () => Response | Promise<Response>) {
+export function invoicePool() {
   const options = postgresUrl();
-  if (!options || !accountId(id)) throw new Error('Postgres workspace not configured');
+  if (!options) throw new Error('Postgres workspace not configured');
   const max = Number(process.env.INVOICE_PG_POOL_MAX ?? 2);
   if (!pool) {
     pool = new Pool({ ...options, max: Number.isInteger(max) && max >= 1 && max <= 10 ? max : 2, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10000 });
     pool.on('error', () => console.error('Idle invoice database connection dropped'));
   }
+  return pool;
+}
+
+export async function inPostgresWorkspace(id: string, write: boolean, action: () => Response | Promise<Response>) {
+  if (!accountId(id)) throw new Error('Invalid workspace');
+  const pool = invoicePool();
   const client = await pool.connect();
   let broken = false;
   try {
