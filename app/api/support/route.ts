@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { isSameOrigin } from '@/lib/beta-auth';
 
 import { createHash } from 'node:crypto';
-import { invoicePool } from '@/lib/postgres-workspace';
+import { withInvoiceRole } from '@/lib/postgres-workspace';
 
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return new Response(null, { status: 403 });
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     }
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
     const bucket = createHash('sha256').update(ip).digest('hex');
-    const limit = await Promise.resolve().then(() => invoicePool().query(
+    const limit = await withInvoiceRole(client => client.query(
       'SELECT invoice_data.reserve_report($1) AS allowed', [bucket],
     )).catch(() => null);
     if (!limit) return new Response(null, { status: 503 });

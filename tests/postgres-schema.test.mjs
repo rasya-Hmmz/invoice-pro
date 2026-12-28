@@ -33,7 +33,7 @@ test('laporan bantuan sampai ke kotak masuk simulasi setelah migrasi pembatasan'
       return new Response(null, { status: 200 });
     });
     await db.exec(await readFile(new URL('../sql/invoice-postgres.sql', import.meta.url), 'utf8'));
-    await db.exec('CREATE ROLE invoice_runtime LOGIN IN ROLE invoice_app');
+    await db.exec('CREATE ROLE invoice_runtime LOGIN NOINHERIT IN ROLE invoice_app');
     const { POST } = await import('../app/api/support/route.ts');
     pool = (await import('../lib/postgres-workspace.ts')).invoicePool();
     const submit = () => POST(new Request(`${origin}/api/support`, {
@@ -43,8 +43,11 @@ test('laporan bantuan sampai ke kotak masuk simulasi setelah migrasi pembatasan'
     assert.equal((await submit()).status, 503);
     assert.equal(inbox.length, 0);
     await db.exec(await readFile(new URL('../sql/support-limit-postgres.sql', import.meta.url), 'utf8'));
+    // PGlite's socket server ignores the connection username.
+    await db.exec('SET SESSION AUTHORIZATION invoice_runtime');
     assert.equal((await submit()).status, 204);
     assert.equal((await submit()).status, 429);
+    assert.equal((await pool.query('SELECT current_role AS role')).rows[0].role, 'invoice_runtime');
     assert.equal(inbox.length, 1);
     assert.deepEqual(inbox[0].to, ['help@example.test']);
     assert.deepEqual(inbox[0].reply_to, ['client@example.test']);
