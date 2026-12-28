@@ -23,7 +23,7 @@ async function handlePATCH(request: Request, { params }: Context, canApprove: bo
     const expectedVersion = request.headers.get('If-Invoice-Version');
     if (expectedVersion !== null && !/^[a-f0-9]{64}$/.test(expectedVersion)) throw new InvoiceInputError('Versi invoice tidak valid.');
     const input = await parseInvoiceBody(request);
-    if (input.action === 'approve_price' && !canApprove) return NextResponse.json({ error: 'Akun ini tidak berwenang menyetujui harga.' }, { status: 403 });
+    if ((input.action === 'approve_price' || input.action === 'revoke_price') && !canApprove) return NextResponse.json({ error: 'Akun ini tidak berwenang menyetujui harga.' }, { status: 403 });
     return editedInvoiceResponse(await updateInvoice(id, input, expectedVersion, canApprove, actor), canApprove);
   } catch (error) {
     if (error instanceof InvoiceEditConflict) return NextResponse.json({

@@ -98,23 +98,11 @@ function InvoiceRecord({ id, mode }: { id: string; mode: RecordMode }) {
           <div className="document-meta" aria-live="polite"><span>{result.client_name}</span><InvoiceStatus status={result.status} overdue={isOverdue(result, today)} partial={isPartial(result)} />
             {result.status === 'paid' && result.paid_date && <span className="payment-date">Dibayar <time dateTime={result.paid_date}>{formatInvoiceDate(result.paid_date)}</time></span>}
           </div>
-          {pending && <div className="detail-balance" aria-live="polite"><span>Sisa tagihan</span><strong>{formatMoney(result.balance_due ?? result.total)}</strong></div>}
+          {pending && <div className="detail-balance" aria-live="polite"><span>Sisa tagihan · Jatuh tempo {formatInvoiceDate(result.due_date)}</span><strong>{formatMoney(result.balance_due ?? result.total)}</strong></div>}
         </WorkspaceHeading>
         {savedNotice && result.status !== 'archived' && <p className="save-feedback" role="status">{savedNotice === 'edit' ? 'Perubahan tersimpan.' : 'Draf invoice tersimpan.'}</p>}
         {result.status === 'draft' && <p className="detail-notice">{result.price_approved_at ? 'Harga disetujui. Draf terkunci. ' : null}{account !== 'local' && !result.price_approved_at ? 'Harga harus disetujui akun yang berwenang sebelum pengiriman.' : <>Simpan PDF dan kirim sendiri ke pelanggan. Setelah dikirim, pilih <strong>Tandai terkirim</strong> supaya pembayaran bisa dicatat.</>}</p>}
         {mode === 'edit' && result.status !== 'draft' && <p className="detail-notice">{result.status === 'archived' ? 'Draf diarsipkan. Buat duplikat untuk memulai draf baru.' : 'Invoice terbit dikunci. Pakai menu Lainnya untuk membuat revisi jika memenuhi syarat.'}</p>}
-        {result.revision_of && <p className="detail-notice">Revisi dari {result.revision_of}</p>}
-        {result.price_approved_at && <p className="detail-notice">Harga disetujui {result.price_approved_by && `oleh ${result.price_approved_by} `}<time dateTime={result.price_approved_at}>{new Date(result.price_approved_at).toLocaleString('id-ID')}</time></p>}
-        {!!result.price_history?.length && <details className="detail-notice"><summary>Riwayat perubahan harga</summary>
-          {result.price_history.map((event, index) => <div key={index}>
-            <p><time dateTime={event.at}>{new Date(event.at).toLocaleString('id-ID')}</time> {event.actor} — {event.reason}</p>
-            {[event.before, event.after].map((snapshot, side) => <div key={side}>
-              <strong>{side ? 'Sesudah' : 'Sebelum'}: {formatMoney(snapshot.total)} · Pajak {Number((snapshot.tax_rate * 100).toFixed(4))}%</strong>
-              {snapshot.items.map((item, i) => <p key={i}>{item.description} · {item.quantity} × {formatMoney(item.unit_price)}</p>)}
-            </div>)}
-          </div>)}
-        </details>}
-        {result.cancel_reason && <p className="detail-notice">Alasan {result.status === 'archived' ? 'pengarsipan' : 'pembatalan'}: {result.cancel_reason}</p>}
       </div>
       <PaymentHistory invoice={result} onSaved={setResult} />
       <InvoicePaper senderCountry={result.sender_country_code} clientCountry={result.client_country_code} number={result.invoice_number} sender={getSender(result)} payment={['archived', 'canceled'].includes(result.status) ? undefined : result.payment_info} client={result.client_name} email={result.client_email} address={result.client_address} issued={result.issue_date} due={result.due_date} notes={result.notes} items={result.items} subtotal={result.subtotal} tax={result.tax_amount} taxRate={result.tax_rate} total={result.total} received={result.status === 'sent' || result.status === 'paid' ? result.amount_paid ?? 0 : undefined} balance={result.balance_due} canceled={result.status === 'canceled'} archived={result.status === 'archived'} revisionOf={result.revision_of} />

@@ -98,6 +98,20 @@ function decodeBackup(value: unknown, workspaceId?: string): BackupInvoice[] {
     const price_audit = safeText(invoice.price_audit ?? '');
     const price_approved_at = fields.status === 'draft' || price_audit ? safeText(invoice.price_approved_at ?? '') : '';
     const decoded = { ...fields, sender_country_code, client_country_code, items, payments, price_approved_at, price_audit };
+    if (Object.hasOwn(invoice, 'price_revocations')) throw invalid();
+    if (mode() !== 'local' && price_audit) {
+      const audit = record(JSON.parse(price_audit));
+      if (Object.hasOwn(audit, 'revocations')) {
+        if (!Array.isArray(audit.revocations) || !Array.isArray(audit.history) ||
+          (price_approved_at ? audit.approver !== workspaceId : Object.hasOwn(audit, 'approver'))) throw invalid();
+        for (const entry of audit.revocations) {
+          const event = record(entry);
+          if (Object.keys(event).length !== 6 || !workspaceId || event.actor !== workspaceId || event.approved_by !== workspaceId ||
+            !isAuditTime(safeText(event.approved_at)) || !isAuditTime(safeText(event.at)) || !auditReason(event.reason) ||
+            auditReason(event.reason) !== event.reason || safeNumber(event.total) <= 0) throw invalid();
+        }
+      }
+    }
     if (mode() === 'local' && price_audit) {
       const audit = record(JSON.parse(price_audit || '{}'));
       if (!fields.revision_of || !Array.isArray(audit.history) || !audit.history.length || Object.keys(audit).length !== 1) throw invalid();

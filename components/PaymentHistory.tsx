@@ -4,6 +4,13 @@ import { useInvoiceWorkspace } from '@/components/WorkspaceBoundary';
 
 import { useRef, useState } from 'react';
 import { MAX_HISTORY_REASON } from '@/lib/invoice-history';
+import { invoiceActivity } from '@/lib/invoice-activity';
+
+const labels = {
+  revision: 'Revisi dari', price: 'Perubahan harga', approval: 'Harga disetujui',
+  revoke: 'Persetujuan harga dibatalkan', payment: 'Pembayaran', correction: 'Koreksi pembayaran',
+  cancel: 'Invoice dibatalkan', archive: 'Draf diarsipkan', paid: 'Invoice lunas',
+};
 import { formatInvoiceDate, formatMoney } from '@/lib/invoice-format';
 import type { InvoicePayment, InvoiceWithItems } from '@/types';
 import styles from './InvoiceInteraction.module.css';
@@ -16,8 +23,7 @@ export default function PaymentHistory({ invoice, onSaved }: { invoice: InvoiceW
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
-  const payments = invoice.payments ?? [];
-  if (!payments.length) return null;
+  const events = invoiceActivity(invoice);
 
   async function correct() {
     if (!selected || !reason.trim() || busy.current) return;
@@ -35,14 +41,22 @@ export default function PaymentHistory({ invoice, onSaved }: { invoice: InvoiceW
   }
 
   return <details className={`invoice-section invoice-extra payment-history ${styles.history}`}>
-    <summary>Riwayat pembayaran <small>{payments.length} pembayaran</small></summary>
-    <ul>{payments.map(payment => <li key={payment.id}>
-      <time dateTime={payment.paid_date}>{formatInvoiceDate(payment.paid_date)}</time>
-      <strong>{formatMoney(payment.amount)}</strong>
-      {payment.voided_at ? <span className="payment-void-label">Dikoreksi</span> : <button type="button" className="invoice-button subtle" aria-label={`Koreksi pembayaran ${formatMoney(payment.amount)} pada ${formatInvoiceDate(payment.paid_date)}`}
-        onClick={() => { setSelected(payment); setError(''); setReason(''); dialog.current?.showModal(); }}>Koreksi</button>}
-      {payment.voided_at && <p className="payment-void-note">{formatInvoiceDate(payment.voided_at.slice(0, 10))} · {payment.void_reason}</p>}
-    </li>)}</ul>
+    <summary>Riwayat aktivitas <small>{events.length} aktivitas</small></summary>
+    {!events.length && <p>Belum ada aktivitas tercatat.</p>}
+    <ul>{events.map((event, index) => {
+      const { payment, date, time } = event;
+      return <li key={index}>
+      {date ? <time dateTime={time ? `${date}T${time}Z` : date}>{formatInvoiceDate(date)}{time && ` · ${time} UTC`}</time> : <span>Tanggal tidak tercatat</span>}
+      <strong>{labels[event.kind]} {event.kind === 'revision' && invoice.revision_of}{event.amount != null && ` · ${formatMoney(event.amount)}`}</strong>
+      {payment && (payment.voided_at ? <span className="payment-void-label">Dikoreksi</span> : <button type="button" className="invoice-button subtle" aria-label={`Koreksi pembayaran ${formatMoney(payment.amount)} pada ${formatInvoiceDate(payment.paid_date)}`}
+        onClick={() => { setSelected(payment); setError(''); setReason(''); dialog.current?.showModal(); }}>Koreksi</button>)}
+      {(event.actor || event.reason) && <p className="payment-void-note">{[event.actor, event.reason].filter(Boolean).join(' · ')}</p>}
+      {event.before && event.after && <div className="payment-void-note">{[event.before, event.after].map((snapshot, side) => <div key={side}>
+        <strong>{side ? 'Sesudah' : 'Sebelum'}: {formatMoney(snapshot.total)} · Pajak {Number((snapshot.tax_rate * 100).toFixed(4))}%</strong>
+        {snapshot.items.map((item, i) => <p key={i}>{item.description} · {item.quantity} × {formatMoney(item.unit_price)}</p>)}
+      </div>)}</div>}
+      </li>;
+    })}</ul>
     <dialog ref={dialog} className="invoice-dialog" aria-labelledby="remove-payment-title" onCancel={event => { if (pending) event.preventDefault(); }}>
       <h2 id="remove-payment-title">Koreksi catatan pembayaran?</h2>
       {selected && <p>{formatMoney(selected.amount)} · {formatInvoiceDate(selected.paid_date)}. Entri tetap terlihat di riwayat, tapi tidak lagi dihitung. Ini bukan pengembalian uang.</p>}

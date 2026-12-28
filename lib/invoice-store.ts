@@ -3,7 +3,8 @@ import { mode } from './beta-config';
 import { generateInvoiceNumber } from './db';
 import { invoiceTransaction, statement } from './invoice-query';
 import { InvoiceInputError, readInvoiceInput } from './invoice-input';
-import { isCalendarDate } from './invoice-calendar';
+import { calendarDaysBetween, isCalendarDate } from './invoice-calendar';
+import { addCalendarDays, nextRecurringDate, type Frequency, type RecurringSchedule } from './invoice-recurring';
 import { InvoiceEditConflict, invoiceEditVersion } from './invoice-edit-version';
 import { auditReason } from './invoice-history';
 import { MAX_PAYMENT_MINOR, paymentAmounts, toMinor } from './payment-amount';
@@ -16,7 +17,7 @@ function validateIssueTotal(total: number) {
 }
 
 export async function listInvoices() {
-  const rows = (await statement(`SELECT id, invoice_number, sender_name, payment_info, client_name, client_email, client_address,
+  const rows = (await statement(`SELECT id, invoice_number, sender_name, payment_info, client_name, client_email, client_address, client_country_code,
     issue_date, due_date, paid_date, notes, subtotal, tax_rate, tax_amount, total, status, price_approved_at, created_at, updated_at,
     (SELECT count(*) FROM invoice_items WHERE invoice_id = invoices.id) AS item_count,
     (SELECT COALESCE(sum(amount_minor), 0) FROM invoice_payments WHERE invoice_id = invoices.id AND voided_at = '') AS recorded_minor
@@ -32,7 +33,7 @@ export async function findInvoice(id: number): Promise<InvoiceWithItems | null> 
   const items = (await statement('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, id').all(id)) as InvoiceItem[];
   const payments = (await statement('SELECT id, amount_minor / 100.0 AS amount, paid_date, voided_at, void_reason FROM invoice_payments WHERE invoice_id = ? ORDER BY paid_date, id').all(id)) as InvoicePayment[];
   const recorded = payments.reduce((sum, row) => sum + (row.voided_at ? 0 : toMinor(row.amount)), 0);
-  return { ...invoice, price_history: audit.history ?? [], price_approved_by: audit.approver, ...paymentAmounts(invoice.total, invoice.status, recorded), items, payments };
+  return { ...invoice, price_history: audit.history ?? [], price_revocations: audit.revocations ?? [], price_approved_by: audit.approver, ...paymentAmounts(invoice.total, invoice.status, recorded), items, payments };
 }
 
 async function writeItems(id: number, items: InvoiceItem[]) {
@@ -101,6 +102,75 @@ export function createInvoice(draft: Draft, requestKey: string | null): Promise<
   });
 }
 
+export async function listRecurringSchedules() {
+  return (await statement(`SELECT s.source_id, s.source_number, s.client_name, s.frequency, s.first_date, s.next_date, s.paused,
+    (SELECT i.id FROM invoice_recurring_runs r JOIN invoices i ON i.id = r.invoice_id WHERE r.source_id = s.source_id ORDER BY r.occurrence_date DESC LIMIT 1) AS last_invoice_id
+    FROM invoice_recurring_schedules s ORDER BY s.paused, s.next_date, s.source_id`).all()) as RecurringSchedule[];
+}
+
+export async function listRecurringSources() {
+  return (await statement(`SELECT id, invoice_number, client_name, issue_date FROM invoices i WHERE status IN ('draft','sent','paid') AND revision_of = ''
+    AND NOT EXISTS (SELECT 1 FROM invoice_recurring_schedules s WHERE s.source_id = i.id)
+    AND NOT EXISTS (SELECT 1 FROM invoice_recurring_runs r WHERE r.invoice_id = i.id)
+    ORDER BY i.id DESC`).all()) as Pick<Invoice, 'id' | 'invoice_number' | 'client_name' | 'issue_date'>[];
+}
+
+export function createRecurringSchedule({ sourceId, frequency, firstDate }: { sourceId: number; frequency: Frequency; firstDate: string }) {
+  return invoiceTransaction(async () => {
+    if ((frequency !== 'weekly' && frequency !== 'monthly') || !isCalendarDate(firstDate)) throw new InvoiceInputError('Frekuensi atau tanggal jadwal tidak valid.');
+    const existing = await statement('SELECT frequency, first_date FROM invoice_recurring_schedules WHERE source_id = ?').get(sourceId) as Pick<RecurringSchedule, 'frequency' | 'first_date'> | undefined;
+    if (existing) {
+      if (existing.frequency === frequency && existing.first_date === firstDate) return { kind: 'replayed' } as const;
+      throw new InvoiceInputError('Invoice ini sudah memiliki jadwal berulang.');
+    }
+    const source = await findInvoice(sourceId);
+    if (!source) return null;
+    if (!['draft', 'sent', 'paid'].includes(source.status) || source.revision_of || await statement('SELECT 1 FROM invoice_recurring_runs WHERE invoice_id = ?').get(sourceId)) {
+      throw new InvoiceInputError('Invoice ini tidak dapat digunakan sebagai sumber jadwal berulang.');
+    }
+    if (!isCalendarDate(source.issue_date) || !isCalendarDate(source.due_date) || source.due_date < source.issue_date || firstDate <= source.issue_date) {
+      throw new InvoiceInputError('Pilih tanggal mulai setelah tanggal terbit invoice asal dan pastikan jatuh tempo asal valid.');
+    }
+    const dueDays = calendarDaysBetween(source.issue_date, source.due_date);
+    const due = addCalendarDays(firstDate, dueDays);
+    const template = readInvoiceInput({
+      sender_name: source.sender_name ?? '', sender_address: source.sender_address ?? '', sender_contact: source.sender_contact ?? '',
+      sender_logo: source.sender_logo ?? '', payment_info: source.payment_info ?? '', sender_country_code: source.sender_country_code ?? '',
+      client_name: source.client_name, client_email: source.client_email ?? '', client_address: source.client_address ?? '', client_country_code: source.client_country_code ?? '',
+      notes: source.notes ?? '', tax_rate: source.tax_rate, items: source.items, issue_date: firstDate, due_date: due, status: 'draft',
+    });
+    await statement(`INSERT INTO invoice_recurring_schedules (source_id, source_number, client_name, frequency, first_date, next_date, due_days, template)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(sourceId, source.invoice_number, source.client_name, frequency, firstDate, firstDate, dueDays, JSON.stringify(template));
+    return { kind: 'created' } as const;
+  });
+}
+
+export async function setRecurringPaused(sourceId: number, paused: boolean) {
+  return Boolean(await statement('UPDATE invoice_recurring_schedules SET paused = ? WHERE source_id = ? RETURNING source_id').get(paused ? 1 : 0, sourceId));
+}
+
+export function generateRecurringDraft(sourceId: number, occurrence: string, today: string) {
+  return invoiceTransaction(async () => {
+    if (!isCalendarDate(occurrence) || !isCalendarDate(today)) throw new InvoiceInputError('Tanggal periode tidak valid.');
+    const schedule = await statement('SELECT frequency, first_date, next_date, due_days, paused, template FROM invoice_recurring_schedules WHERE source_id = ?')
+      .get(sourceId) as (RecurringSchedule & { due_days: number; template: string }) | undefined;
+    if (!schedule) return { kind: 'missing' } as const;
+    const prior = await statement('SELECT invoice_id FROM invoice_recurring_runs WHERE source_id = ? AND occurrence_date = ?').get(sourceId, occurrence) as { invoice_id: number } | undefined;
+    // Retain this period even if its invoice is later archived or no longer exists.
+    if (prior) return await statement('SELECT 1 FROM invoices WHERE id = ?').get(prior.invoice_id)
+      ? { kind: 'replayed', invoiceId: prior.invoice_id } as const : { kind: 'gone' } as const;
+    if (schedule.paused || occurrence !== schedule.next_date || occurrence > today) return { kind: 'not_ready' } as const;
+    const due = addCalendarDays(occurrence, schedule.due_days);
+    const draft = readInvoiceInput({ ...JSON.parse(schedule.template), issue_date: occurrence, due_date: due, paid_date: '', status: 'draft' });
+    const invoice = await insertInvoice(draft);
+    if (!invoice) throw new Error('Recurring draft could not be read back');
+    const next = nextRecurringDate(schedule.frequency, schedule.first_date, occurrence);
+    await statement('INSERT INTO invoice_recurring_runs (source_id, occurrence_date, invoice_id) VALUES (?, ?, ?)').run(sourceId, occurrence, invoice.id);
+    await statement('UPDATE invoice_recurring_schedules SET next_date = ? WHERE source_id = ?').run(next && addCalendarDays(next, schedule.due_days) ? next : '', sourceId);
+    return { kind: 'created', invoiceId: invoice.id } as const;
+  });
+}
+
 export function reviseInvoice(id: number) {
   return invoiceTransaction(async () => {
     const source = await findInvoice(id);
@@ -127,6 +197,18 @@ export function updateInvoice(id: number, input: unknown, expectedVersion: strin
     if (expectedVersion !== null && invoiceEditVersion(previous) !== expectedVersion) throw new InvoiceEditConflict();
     const fields = input as Record<string, unknown>;
     const only = (...allowed: string[]) => Object.keys(fields).every(key => allowed.includes(key));
+    const revocations = previous.price_revocations ?? [];
+    if (fields.action === 'revoke_price') {
+      const reason = auditReason(fields.reason);
+      if (!actor || !canApprove || mode() === 'local' || !expectedVersion || !only('action', 'reason') || !reason ||
+        previous.status !== 'draft' || !previous.price_approved_at || previous.price_approved_by !== actor || previous.payments?.length) {
+        throw new InvoiceInputError('Pembatalan persetujuan memerlukan draf yang disetujui, versi terbaru, dan alasan.');
+      }
+      const event = { approved_at: previous.price_approved_at, approved_by: previous.price_approved_by, actor, at: new Date().toISOString(), reason, total: previous.total };
+      await statement("UPDATE invoices SET price_approved_at='', price_audit=?, updated_at=datetime('now') WHERE id=?")
+        .run(JSON.stringify({ history: previous.price_history, revocations: [...revocations, event] }), id);
+      return findInvoice(id);
+    }
     if (previous.status === 'draft' && previous.price_approved_at && !(fields.status === 'sent' && only('status'))) {
       throw new InvoiceInputError('Harga sudah disetujui. Draf terkunci dan tidak dapat diubah atau diarsipkan.');
     }
@@ -135,7 +217,7 @@ export function updateInvoice(id: number, input: unknown, expectedVersion: strin
         throw new InvoiceInputError('Persetujuan memerlukan draf aktif dan versi terbaru tanpa perubahan lain.');
       }
       validateIssueTotal(previous.total);
-      await statement("UPDATE invoices SET price_approved_at=?, price_audit=?, updated_at=datetime('now') WHERE id=?").run(new Date().toISOString(), JSON.stringify({ history: previous.price_history, approver: actor }), id);
+      await statement("UPDATE invoices SET price_approved_at=?, price_audit=?, updated_at=datetime('now') WHERE id=?").run(new Date().toISOString(), JSON.stringify({ history: previous.price_history, revocations, approver: actor }), id);
       return findInvoice(id);
     }
     if (Object.hasOwn(fields, 'action') || Object.hasOwn(fields, 'price_approved_at')) throw new InvoiceInputError('Data persetujuan tidak valid.');
@@ -179,7 +261,7 @@ export function updateInvoice(id: number, input: unknown, expectedVersion: strin
       return findInvoice(id);
     }
     const draft = readInvoiceInput(input, previous);
-    if (['price_history', 'price_audit', 'price_approved_by', 'revision_of'].some(key => Object.hasOwn(fields, key))) throw new InvoiceInputError('Riwayat harga hanya dicatat oleh server.');
+    if (['price_history', 'price_revocations', 'price_audit', 'price_approved_by', 'revision_of'].some(key => Object.hasOwn(fields, key))) throw new InvoiceInputError('Riwayat harga hanya dicatat oleh server.');
     if (previous.revision_of) {
       const changed = draft.tax_rate !== previous.tax_rate || draft.items.length !== previous.items.length || draft.items.some((item, index) => {
         const old = previous.items[index];
@@ -194,7 +276,7 @@ export function updateInvoice(id: number, input: unknown, expectedVersion: strin
           tax_rate, total, items: items.map(({ description, quantity, unit_price }) => ({ description, quantity, unit_price })),
         });
         const history = [...(previous.price_history ?? []), { before: snapshot(previous), after: snapshot(draft), reason, at: new Date().toISOString(), actor }];
-        await statement('UPDATE invoices SET price_audit=? WHERE id=?').run(JSON.stringify({ history }), id);
+        await statement('UPDATE invoices SET price_audit=? WHERE id=?').run(JSON.stringify(revocations.length ? { history, revocations } : { history }), id);
       }
     }
     if (draft.status !== 'draft') throw new InvoiceInputError('Tandai draf terkirim sebelum mencatat pembayaran.');

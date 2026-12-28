@@ -340,7 +340,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
       <div className="editor-chrome">
         <BackLink href={invoice || copy ? `/invoices/${(invoice ?? copy)?.id}` : '/ruang-kerja'} destination={invoice || copy ? 'invoice' : 'daftar invoice'} scroll={Boolean(invoice || copy)} />
         <WorkspaceHeading section="Invoice" title={invoice ? 'Edit invoice' : copy ? 'Duplikat invoice' : 'Buat invoice'}
-          description={copy ? `Salinan ${copy.invoice_number}. Disimpan sebagai draf dengan tanggal dan nomor baru.` : 'Isi data klien dan rincian tagihan. Total dihitung otomatis.'}
+          description={copy ? `Salinan ${copy.invoice_number}. Disimpan sebagai draf dengan tanggal dan nomor baru.` : 'Isi data pelanggan dan rincian tagihan. Total dihitung otomatis.'}
           actions={
           <button type="button" className="invoice-button editor-preview-toggle" aria-expanded={showPreview} aria-controls="invoice-preview" onClick={() => setShowPreview(value => !value)}><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2" /></svg>{showPreview ? 'Sembunyikan pratinjau' : 'Tampilkan pratinjau'}</button>
           } />
@@ -358,7 +358,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
               <div className="editor-section-heading"><span aria-hidden="true">01</span><h2 id="client-heading">Informasi tagihan</h2></div>
               <div className="invoice-fields">
                 {!invoice && !copy ? <ClientNameInput value={form.client_name} error={fieldErrors.client_name} onChange={name => setField('client_name', name)} onSelect={chooseClient} />
-                  : <EditorField name="client_name" className="editor-name-field" label="Nama klien" error={fieldErrors.client_name}>
+                  : <EditorField name="client_name" className="editor-name-field" label="Nama pelanggan" error={fieldErrors.client_name}>
                     <input {...fieldProps('client_name')} required value={form.client_name} onChange={e => setField('client_name', e.target.value)} placeholder="Nama orang atau perusahaan" maxLength={160} />
                   </EditorField>}
                 {profileUnavailable && !invoice && !copy && <p className="full-field" role="status">Profil bisnis belum bisa dimuat. Anda tetap bisa mengisi data pengirim untuk invoice ini.</p>}
@@ -407,18 +407,18 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
             <details className="invoice-section invoice-extra">
               <summary><span className="section-index" aria-hidden="true">03</span><span>Detail tambahan<small>Kontak, pajak, logo, pembayaran, dan catatan</small></span></summary>
               <div className="invoice-fields">
-                <EditorField name="client_email" className="editor-name-field" label="Email klien" error={fieldErrors.client_email}>
+                <EditorField name="client_email" className="editor-name-field" label="Email pelanggan" error={fieldErrors.client_email}>
                   <input {...fieldProps('client_email')} type="email" maxLength={254} value={form.client_email} onChange={e => setField('client_email', e.target.value)} />
                 </EditorField>
                 <EditorField name="tax" label="Pajak (%)" error={fieldErrors.tax}>
                   <input {...fieldProps('tax')} type="number" inputMode="decimal" min="0" max="100" step="0.01" value={form.tax} onChange={e => setField('tax', e.target.value)} />
                 </EditorField>
                 {(['sender_country_code', 'client_country_code'] as const).map(name => (
-                  <EditorField key={name} name={name} label={name === 'sender_country_code' ? 'Kode negara pengirim (opsional)' : 'Kode negara klien (opsional)'} error={fieldErrors[name]}>
+                  <EditorField key={name} name={name} label={name === 'sender_country_code' ? 'Kode negara pengirim (opsional)' : 'Kode negara pelanggan (opsional)'} error={fieldErrors[name]}>
                     <input {...fieldProps(name)} autoCapitalize="characters" autoComplete="off" placeholder={name === 'sender_country_code' ? 'Contoh: ID' : 'Contoh: SG'} value={form[name]} onChange={e => setField(name, e.target.value)} />
                   </EditorField>
                 ))}
-                <label className="full-field">Alamat klien <textarea rows={2} maxLength={1000} value={form.client_address} onChange={e => setField('client_address', e.target.value)} /></label>
+                <label className="full-field">Alamat pelanggan <textarea rows={2} maxLength={1000} value={form.client_address} onChange={e => setField('client_address', e.target.value)} /></label>
                 <label className="full-field">Alamat pengirim <textarea rows={2} maxLength={senderLimits.sender_address} value={form.sender_address} onChange={e => setField('sender_address', e.target.value)} /></label>
                 <label className="full-field">Email / telepon pengirim <input maxLength={senderLimits.sender_contact} value={form.sender_contact} onChange={e => setField('sender_contact', e.target.value)} /></label>
                 <LogoPicker value={form.sender_logo} onChange={value => setField('sender_logo', value)} onBusy={setLogoBusy} disabled={saving} />

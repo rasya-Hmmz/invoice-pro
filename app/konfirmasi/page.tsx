@@ -18,7 +18,7 @@ async function Confirmation() {
   if (mode() !== 'public') return <AuthCard label="AKSES AKUN" title="Konfirmasi email" description="Konfirmasi email tidak tersedia dalam mode ini." backHref="/masuk" backDestination="halaman masuk">
     <p className="auth-links"><Link href="/masuk">Masuk</Link></p>
   </AuthCard>;
-  return <AuthCard label="LANGKAH 2 DARI 2" title="Konfirmasi email" backHref="/daftar" backDestination="pendaftaran" description="Masukkan kode dari email pendaftaran. Kalau belum masuk, cek folder spam atau kirim ulang kode.">
+  return <AuthCard label="LANGKAH 2 DARI 2" title="Konfirmasi email" backHref="/daftar" backDestination="pendaftaran" description="Masukkan kode dari email pendaftaran. Belum menerima kode? Periksa folder spam atau kirim ulang kode.">
     <AuthForm action="/api/session/confirm" submit="Konfirmasi email" resendConfirmation>
     <ConfirmationEmail />
     <label>Kode 6 digit<input name="token" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></label>

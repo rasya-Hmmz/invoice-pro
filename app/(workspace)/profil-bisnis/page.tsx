@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import WorkspaceHeading from '@/components/WorkspaceHeading';
 
 import { useInvoiceWorkspace } from '@/components/WorkspaceBoundary';
@@ -78,7 +79,7 @@ export default function BusinessProfilePage() {
   const hasIdentity = Boolean(profile.sender_name.trim() || profile.sender_address.trim() || profile.sender_contact.trim() || profile.sender_logo);
   return <main className="invoice-workspace profile-workspace">
     <BackLink href="/ruang-kerja" destination="daftar invoice" scroll={false} />
-    <WorkspaceHeading section="Pengaturan bisnis" title="Profil bisnis" description={accountProfiles ? 'Profil akun berlaku di semua perangkat saat Anda membuat invoice baru.' : 'Data ini otomatis terisi saat membuat invoice baru dari browser ini.'} />
+    <WorkspaceHeading section="Pengaturan bisnis" title="Profil bisnis" actions={<Link href="/katalog" className="invoice-button">Katalog item</Link>} description={accountProfiles ? 'Profil akun berlaku di semua perangkat saat Anda membuat invoice baru.' : 'Data ini otomatis terisi saat membuat invoice baru dari browser ini.'} />
     <div className="profile-layout">
       <form className="invoice-form" onSubmit={save}>
         {!ready && (loadFailed

@@ -48,6 +48,7 @@ export type PriceSnapshot = { tax_rate: number; total: number; items: Pick<Invoi
 export interface InvoiceWithItems extends Invoice {
   price_history?: { before: PriceSnapshot; after: PriceSnapshot; reason: string; at: string; actor?: string }[];
   price_approved_by?: string;
+  price_revocations?: { approved_at: string; approved_by: string; actor: string; at: string; reason: string; total: number }[];
   items: InvoiceItem[];
   payments?: InvoicePayment[];
 }

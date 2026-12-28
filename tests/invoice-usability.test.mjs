@@ -7,7 +7,13 @@ test('editor mengirim alasan dan detail menampilkan audit harga', () => {
   const editor = readFileSync('components/InvoiceEditor.tsx','utf8');
   const detail = readFileSync('components/StoredInvoice.tsx','utf8');
   assert.match(editor,/changed.reason = priceReason/);
-  for (const field of ['price_history','price_approved_at','price_approved_by','before','after','reason','actor','at']) assert.ok(detail.includes(`.${field}`), field);
+  const lifecycle = readFileSync('components/InvoiceLifecycle.tsx','utf8');
+  assert.ok(lifecycle.includes("open('revoke_price')"));
+  assert.ok(lifecycle.includes('Batalkan persetujuan harga'));
+  assert.ok(detail.includes('<PaymentHistory invoice={result}'));
+  const history = readFileSync('components/PaymentHistory.tsx','utf8');
+  assert.ok(history.includes('invoiceActivity(invoice)'));
+  for (const field of ['before','after','reason','actor']) assert.ok(history.includes(`.${field}`), field);
 });
 
 test('pesan simpan hanya muncul sekali dan hanya untuk invoice yang tepat', () => {

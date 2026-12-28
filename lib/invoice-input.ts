@@ -38,7 +38,7 @@ export function readInvoiceInput(value: unknown, previous?: InvoiceWithItems) {
     return code;
   };
   const sender_country_code = country('sender_country_code', 'pengirim');
-  const client_country_code = country('client_country_code', 'klien');
+  const client_country_code = country('client_country_code', 'pelanggan');
   if (!previous && (Object.hasOwn(data, 'action') || Object.hasOwn(data, 'price_approved_at'))) throw new InvoiceInputError('Persetujuan hanya melalui draf tersimpan.');
   const field = (key: keyof typeof senderLimits | 'client_name' | 'client_email' | 'client_address' | 'notes', label: string, max: number, required = false) =>
     previous && !Object.hasOwn(data, key) ? previous[key] ?? '' : text(Object.hasOwn(data, key) ? data[key] : '', label, max, required);
@@ -47,10 +47,10 @@ export function readInvoiceInput(value: unknown, previous?: InvoiceWithItems) {
   const sender_contact = field('sender_contact', 'Kontak pengirim', senderLimits.sender_contact);
   const sender_logo = Object.hasOwn(data, 'sender_logo') ? data.sender_logo : previous?.sender_logo ?? '';
   if (sender_logo !== '' && !isSenderLogo(sender_logo)) throw new InvoiceInputError('Logo pengirim tidak valid. Pilih ulang gambar logo.');
-  const client_name = field('client_name', 'Nama klien', 160, true);
-  const client_email = field('client_email', 'Email klien', 254);
-  if (Object.hasOwn(data, 'client_email') && client_email && !/^[^\s@]+@[^\s@]+$/.test(client_email)) throw new InvoiceInputError('Email klien tidak valid.');
-  const client_address = field('client_address', 'Alamat klien', 1000);
+  const client_name = field('client_name', 'Nama pelanggan', 160, true);
+  const client_email = field('client_email', 'Email pelanggan', 254);
+  if (Object.hasOwn(data, 'client_email') && client_email && !/^[^\s@]+@[^\s@]+$/.test(client_email)) throw new InvoiceInputError('Email pelanggan tidak valid.');
+  const client_address = field('client_address', 'Alamat pelanggan', 1000);
   const notes = field('notes', 'Catatan', 4000);
   const payment_info = field('payment_info', 'Informasi pembayaran', 1000);
   const datesChanged = !previous || Object.hasOwn(data, 'issue_date') || Object.hasOwn(data, 'due_date');

@@ -17,7 +17,7 @@ async function Registration() {
 }
 
 export default function Page() {
-  return <AuthCard label="LANGKAH 1 DARI 2" title="Buat akun bisnis" description="Gunakan email aktif untuk menerima kode konfirmasi.">
+  return <AuthCard label="LANGKAH 1 DARI 2" title="Buat akun gratis" description="Gunakan email aktif untuk menerima kode konfirmasi.">
     <Suspense fallback={<p role="status">Memuat…</p>}><Registration /></Suspense>
     <p className="auth-links">Sudah punya akun? <Link href="/masuk">Masuk</Link></p>
   </AuthCard>;

@@ -17,7 +17,7 @@ test('kode negara opsional tetapi harus resmi', () => {
 });
 
 test('form memberi pesan spesifik untuk isian wajib dan deskripsi yang hanya berisi spasi', () => {
-  assert.equal(check('client_name', '   '), 'Isi nama klien.');
+  assert.equal(check('client_name', '   '), 'Isi nama pelanggan.');
   assert.equal(check('description', '  '), 'Isi deskripsi item.');
   assert.equal(check('unit_price', '', { valueMissing: true }), 'Isi harga satuan.');
   assert.equal(check('unit_price', '0'), '');

@@ -9,6 +9,7 @@ import BetaSignOut from '@/components/BetaSignOut';
 
 const sections = [
   { href: '/ruang-kerja', label: 'Daftar invoice' },
+  { href: '/pelanggan', label: 'Daftar pelanggan' },
   { href: '/profil-bisnis', label: 'Profil bisnis' },
   { href: '/bantuan', label: 'Bantuan' },
 ];
