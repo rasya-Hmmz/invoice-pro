@@ -31,7 +31,7 @@ test('hanya beta menampilkan keterangan undangan di samping tombol masuk', async
   });
   for (mode of ['beta', 'public', 'local', 'disabled']) {
     const html = await render();
-    if (mode === 'public') assert.match(html, /href="\/demo" class="invoice-button primary"[^>]*>Coba demo tanpa daftar<\/a>.*Buat akun gratis/);
+    if (mode === 'public') assert.match(html, /<a(?=[^>]*href="\/demo")(?=[^>]*class="invoice-button primary")[^>]*>Coba demo tanpa daftar<\/a>.*Buat akun gratis/);
     if (mode === 'beta') assert.match(html, /href="\/masuk"[^>]*>Masuk ke akun<\/a>.*undangan/i);
     else assert.doesNotMatch(html, /undangan/i);
   }
