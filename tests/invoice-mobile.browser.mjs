@@ -143,6 +143,24 @@ async function followDemo(destination) {
   await tap(action);
 }
 
+test('Demo mempertahankan DP saat nama berubah dan menghapusnya untuk transaksi baru', async () => {
+  await open('/demo', 'button.invoice-button.primary');
+  await until(async () => {
+    if (await evaluate(`document.querySelector('button.primary')?.innerText.startsWith('Lunasi')`)) return true;
+    await tap('button.invoice-button.primary');
+    return false;
+  }, 'DP tercatat');
+  await tap('.invoice-fields input');
+  await evaluate(`document.querySelector('.invoice-fields input').select()`);
+  await cdp('Input.insertText', { text: 'Pelanggan QA' });
+  await until(() => evaluate(`document.body.innerText.includes('Pelanggan QA')`), 'nama berubah');
+  assert.match(await evaluate('document.querySelector("[role=status]").innerText'), /150\.000/);
+  assert.match(await evaluate('document.body.innerText'), /SIMULASI/);
+  await tap('.welcome-actions button.primary + button');
+  await until(() => evaluate(`document.querySelector('[role=status]').innerText.includes('300.000')`), 'DP dihapus');
+  assert.equal(await evaluate(`document.querySelector('.invoice-fields input').value`), 'Toko Contoh');
+});
+
 test('demo beta mengarah ke halaman masuk setelah DP', async () => {
   await withAuthFixture('beta', env => runBeta(env, async address => {
     const local = origin;
@@ -597,10 +615,16 @@ test('the mobile payment dialog opens without an active text field and accepts a
   await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
   await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
   await cdp('Input.insertText', { text: '40.02' });
+  await tap('input[name=methodInput]');
+  await cdp('Input.insertText', { text: 'Transfer bank' });
+  await tap('input[name=reference]');
+  await cdp('Input.insertText', { text: 'QA-402' });
   await tap('dialog[open] button[type=submit]');
   await until(() => evaluate('!document.querySelector("dialog[open]")'), 'payment save');
   const invoice = await request('GET', `/${id}`);
   assert.equal(invoice.amount_paid, 40.02);
+  assert.equal(invoice.payments[0].method, 'Transfer bank');
+  assert.equal(invoice.payments[0].reference, 'QA-402');
   assert.equal(invoice.balance_due, 59.99);
   assert.deepEqual(await evaluate('window.qaErrors'), []);
 });
@@ -677,6 +701,22 @@ test('PDF 36 item mempertahankan urutan, harga dan judul kolom di dua halaman', 
   assert.match(pages[1], /Total tagihan \(IDR\) Rp 4\.500\.000/);
 });
 
+test('Nominal besar terbaca di HP dan PDF A4 multipagina', async () => {
+  const items = Array.from({ length: 40 }, (_, index) => ({
+    description: `Paket ${index + 1}`, quantity: 2, unit_price: 9999999999,
+  }));
+  const { id } = await request('POST', '', {
+    client_name: 'Pelanggan'.repeat(10), issue_date: '2025-06-01', due_date: '2025-06-30', items,
+  }, 201);
+  await open(`/invoices/${id}`, '.paper-totals');
+  assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth &&
+    [...document.querySelectorAll('.paper-totals dd, .paper-table td:last-child')].every(cell => cell.scrollWidth <= cell.clientWidth)`), true);
+  const pages = await printInvoice();
+  assert.ok(pages.length > 1);
+  assert.equal(pages.join(' ').match(/19\.999\.999\.998/g)?.length, 40);
+  assert.match(pages.join(' '), /799\.999\.999\.920/);
+});
+
 test('PDF DP, pelunasan dan kuitansi sesuai riwayat pembayaran', async () => {
   const { id, invoice_number } = await request('POST', '', {
     client_name: 'Studio Contoh', sender_name: 'Studio QA', issue_date: '2025-06-01', due_date: '2025-06-30',
@@ -684,8 +724,9 @@ test('PDF DP, pelunasan dan kuitansi sesuai riwayat pembayaran', async () => {
   }, 201);
   const route = `/invoices/${id}`;
   await request('PATCH', `/${id}`, { status: 'sent' });
-  await request('POST', `/${id}/payments`, { amount: 50000, paid_date: '2025-06-04' }, 201);
+  await request('POST', `/${id}/payments`, { amount: 50000, paid_date: '2025-06-04', method: 'Transfer', reference: 'QA-204' }, 201);
   const partial = await printInvoice(route);
+  assert.match(partial.join(' '), /QA-204/);
   assert.match(partial.join(' '), /Total tagihan \(IDR\) Rp 125\.000 Sudah dibayar Rp 50\.000 Sisa tagihan Rp 75\.000/);
   await request('POST', `/${id}/payments`, { amount: 75000, paid_date: '2025-06-05' }, 201);
   const paid = await printInvoice(route);
@@ -695,6 +736,7 @@ test('PDF DP, pelunasan dan kuitansi sesuai riwayat pembayaran', async () => {
   const amounts = history.map(row => Number(row.match(/Rp\s*([\d.]+)/)[1].replaceAll('.', '')));
   assert.deepEqual(amounts.sort((a, b) => a - b), [50000, 75000]);
   const receipt = await printInvoice(`${route}/receipt`);
+  assert.match(receipt.join(' '), /QA-204/);
   assert.equal(receipt.length, 1);
   assert.ok(receipt[0].includes(`Kuitansi Invoice ${invoice_number}`));
   assert.match(receipt[0], /Tanggal pelunasan 5 Juni 2025/);

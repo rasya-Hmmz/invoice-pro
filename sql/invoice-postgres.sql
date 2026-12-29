@@ -39,6 +39,7 @@ CREATE TABLE invoice_data.invoice_payments (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   owner_id uuid NOT NULL DEFAULT invoice_data.current_owner(),
   invoice_id integer NOT NULL, amount_minor bigint NOT NULL CHECK (amount_minor > 0 AND amount_minor <= 99999999999999),
+  method text NOT NULL DEFAULT '', reference text NOT NULL DEFAULT '',
   paid_date text NOT NULL, request_key text, voided_at text NOT NULL DEFAULT '', void_reason text NOT NULL DEFAULT '',
   UNIQUE (owner_id,invoice_id,request_key),
   FOREIGN KEY(owner_id,invoice_id) REFERENCES invoice_data.invoices(owner_id,id) ON DELETE CASCADE

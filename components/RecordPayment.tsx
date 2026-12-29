@@ -24,6 +24,7 @@ export default function RecordPayment({ invoice, onSaved }: { invoice: InvoiceWi
   function open() {
     setDate(invoice.paid_date || localDate(new Date()));
     setAmount(String(remaining));
+    dialog.current?.querySelector('form')?.reset();
     requestKey.current = '';
     setError('');
     // Let the amount and date be read before a phone opens its keyboard or picker.
@@ -41,7 +42,10 @@ export default function RecordPayment({ invoice, onSaved }: { invoice: InvoiceWi
       if (canRecord && !requestKey.current && typeof crypto.randomUUID === 'function') requestKey.current = crypto.randomUUID();
       const response = await invoiceFetch(`/api/invoices/${invoice.id}${canRecord ? '/payments' : ''}`, {
         method: canRecord ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(canRecord ? { amount: Number(amount), paid_date: date, request_key: requestKey.current || undefined } : { status: 'paid', paid_date: date }),
+        body: JSON.stringify(canRecord ? {
+          amount: Number(amount), paid_date: date, request_key: requestKey.current || undefined,
+          method: event.currentTarget.methodInput.value, reference: event.currentTarget.reference.value,
+        } : { status: 'paid', paid_date: date }),
       });
       const record = await response.json() as InvoiceWithItems & { error?: string };
       if (!response.ok || record.id !== invoice.id) {
@@ -64,6 +68,10 @@ export default function RecordPayment({ invoice, onSaved }: { invoice: InvoiceWi
           onChange={event => { setAmount(event.target.value); requestKey.current = ''; }} /></label>}
         <label>Tanggal pembayaran <input name="paid_date" type="date" required disabled={pending} value={date}
           onChange={event => { setDate(event.target.value); requestKey.current = ''; }} /></label>
+        {canRecord && <>
+          <label>Metode (opsional) <input name="methodInput" maxLength={40} placeholder="Contoh: Transfer bank" disabled={pending} onChange={() => { requestKey.current = ''; }} /></label>
+          <label>Referensi (opsional) <input name="reference" maxLength={100} disabled={pending} onChange={() => { requestKey.current = ''; }} /></label>
+        </>}
         {error && <p className="invoice-error" role="alert">{error}</p>}
         <div className="document-actions">
           <button type="button" className="invoice-button" disabled={pending} onClick={() => dialog.current?.close()}>Batal</button>

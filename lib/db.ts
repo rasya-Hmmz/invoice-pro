@@ -101,7 +101,7 @@ export function getDb(): DatabaseSync {
       if (!columns.some(({ name }) => name === column)) conn.exec(`ALTER TABLE invoices ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     }
     const paymentColumns = conn.prepare('PRAGMA table_info(invoice_payments)').all() as { name: string }[];
-    for (const column of ['voided_at', 'void_reason']) {
+    for (const column of ['voided_at', 'void_reason', 'method', 'reference']) {
       if (!paymentColumns.some(({ name }) => name === column)) conn.exec(`ALTER TABLE invoice_payments ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     }
     conn.exec('CREATE INDEX IF NOT EXISTS idx_invoices_revision ON invoices(revision_of)');

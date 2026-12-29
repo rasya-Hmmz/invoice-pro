@@ -67,7 +67,7 @@ test('beranda langsung menunjukkan daftar dan aksi membuat invoice', async () =>
   assert.match(html, /aria-label="Status invoice"/);
   assert.match(html, /href="\/invoices\/new"/);
   assert.match(html, /Batas unggah: 20 MB per file/);
-  assert.match(html, /bukan profil bisnis, katalog, atau draf yang belum disimpan/);
+  assert.match(html, /Jadwal berulang, riwayat periode, profil bisnis, katalog, dan draf belum tersimpan tidak ikut/);
 });
 
 test('navigasi editor tanpa katalog tetap menyediakan bantuan', async () => {
@@ -254,9 +254,9 @@ test('rekap mengekspor nama seperti rumus sebagai teks dan nominal sebagai angka
   assert.match(csv, /,0\.16,0\.02,0\.18\r\n/);
 });
 
-async function payment(id, amount, paid_date, request_key) {
+async function payment(id, amount, paid_date, request_key, details = {}) {
   return fetch(`${address}/api/invoices/${id}/payments`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount, paid_date, request_key }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount, paid_date, request_key, ...details }),
   });
 }
 const installmentsFixture = { ...payload, status: 'sent', tax_rate: 0, issue_date: '2028-01-01', due_date: '2028-01-15',
@@ -272,6 +272,9 @@ test('cicilan mengurangi sisa dan lunas tepat setelah pembayaran terakhir', asyn
   assert.equal(partial.balance_due, 3000000);
   assert.equal(partial.payments.length, 1);
   assert.equal((await payment(created.id, 2000000, '2028-01-03', 'qa-payment-1')).status, 201);
+  for (const details of [{ method: 'Tunai' }, { reference: 'QA-1' }]) {
+    assert.equal((await payment(created.id, 2000000, '2028-01-03', 'qa-payment-1', details)).status, 400);
+  }
   assert.equal((await payment(created.id, 3000000.01, '2028-02-03')).status, 400);
   assert.equal((await payment(created.id, 0, '2028-01-04')).status, 400);
   assert.equal((await payment(created.id, 10000, '2028-02-30')).status, 400);
@@ -378,7 +381,7 @@ test('invoice terbit terkunci, revisi memakai nomor baru, dan pembatalan menyimp
 
 test('koreksi pembayaran menyimpan alasan dan riwayat tanpa menghitungnya sebagai pemasukan', async () => {
   const created = (await request('POST', undefined, { ...installmentsFixture, issue_date: '2030-03-01', due_date: '2030-03-31' })).data;
-  const receipt = await (await payment(created.id, 2000000, '2030-03-12')).json();
+  const receipt = await (await payment(created.id, 2000000, '2030-03-12', undefined, { method: 'Transfer', reference: 'QA-123' })).json();
   const cancel = () => request('PATCH', created.id, { status: 'canceled', reason: 'Salah nominal' });
   assert.equal((await cancel()).status, 400);
   const endpoint = `${address}/api/invoices/${created.id}/payments/${receipt.payments[0].id}`;
@@ -404,6 +407,8 @@ test('koreksi pembayaran menyimpan alasan dan riwayat tanpa menghitungnya sebaga
   assert.equal(snapshot.status, 'canceled');
   assert.equal(snapshot.cancel_reason, 'Salah nominal');
   assert.equal(snapshot.payments[0].void_reason, 'Duplikat pencatatan');
+  assert.equal(snapshot.payments[0].method, 'Transfer');
+  assert.equal(snapshot.payments[0].reference, 'QA-123');
   assert.equal(snapshot.balance_due, 0);
 });
 

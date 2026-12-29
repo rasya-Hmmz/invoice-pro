@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mode } from './beta-config';
 import { generateInvoiceNumber } from './db';
+import { paymentDetail } from './payment-details';
 import { invoiceTransaction, statement } from './invoice-query';
 import { InvoiceInputError, readInvoiceInput } from './invoice-input';
 import { calendarDaysBetween, isCalendarDate } from './invoice-calendar';
@@ -31,7 +32,7 @@ export async function findInvoice(id: number): Promise<InvoiceWithItems | null> 
   const { price_audit, ...invoice } = row;
   const audit = JSON.parse(price_audit || '{}');
   const items = (await statement('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY sort_order, id').all(id)) as InvoiceItem[];
-  const payments = (await statement('SELECT id, amount_minor / 100.0 AS amount, paid_date, voided_at, void_reason FROM invoice_payments WHERE invoice_id = ? ORDER BY paid_date, id').all(id)) as InvoicePayment[];
+  const payments = (await statement('SELECT id, amount_minor / 100.0 AS amount, paid_date, method, reference, voided_at, void_reason FROM invoice_payments WHERE invoice_id = ? ORDER BY paid_date, id').all(id)) as InvoicePayment[];
   const recorded = payments.reduce((sum, row) => sum + (row.voided_at ? 0 : toMinor(row.amount)), 0);
   return { ...invoice, price_history: audit.history ?? [], price_revocations: audit.revocations ?? [], price_approved_by: audit.approver, ...paymentAmounts(invoice.total, invoice.status, recorded), items, payments };
 }
@@ -303,6 +304,9 @@ async function reconcilePayments(id: number, total: number) {
 
 export function recordPayment(id: number, input: Record<string, unknown>) {
   const { amount, paid_date: date, request_key: key } = input;
+  const method = paymentDetail(input.method, 40);
+  const reference = paymentDetail(input.reference, 100);
+  if (method === null || reference === null) throw new InvoiceInputError('Metode atau referensi pembayaran tidak valid.');
   if (typeof amount !== 'number' || !Number.isFinite(amount) || Number(amount.toFixed(2)) !== amount || toMinor(amount) <= 0 || toMinor(amount) > MAX_PAYMENT_MINOR) {
     throw new InvoiceInputError('Nominal pembayaran harus lebih dari nol, dengan maksimal dua angka desimal.');
   }
@@ -313,15 +317,15 @@ export function recordPayment(id: number, input: Record<string, unknown>) {
     if (!invoice) return null;
     const minor = toMinor(amount);
     if (typeof key === 'string') {
-      const previous = (await statement('SELECT amount_minor, paid_date FROM invoice_payments WHERE invoice_id=? AND request_key=?').get(id, key)) as { amount_minor: number; paid_date: string } | undefined;
+      const previous = (await statement('SELECT amount_minor, paid_date, method, reference FROM invoice_payments WHERE invoice_id=? AND request_key=?').get(id, key)) as { amount_minor: number; paid_date: string; method: string; reference: string } | undefined;
       if (previous) {
-        if (previous.amount_minor !== minor || previous.paid_date !== date) throw new InvoiceInputError('ID pencatatan ini sudah dipakai untuk pembayaran lain.');
+        if (previous.amount_minor !== minor || previous.paid_date !== date || previous.method !== method || previous.reference !== reference) throw new InvoiceInputError('ID pencatatan ini sudah dipakai untuk pembayaran lain.');
         return invoice;
       }
     }
     if (invoice.status !== 'sent') throw new InvoiceInputError('Pembayaran baru hanya bisa dicatat untuk invoice Terkirim yang belum lunas.');
     if (minor > toMinor(invoice.balance_due ?? invoice.total)) throw new InvoiceInputError('Pembayaran melebihi sisa tagihan.');
-    await statement('INSERT INTO invoice_payments (invoice_id, amount_minor, paid_date, request_key) VALUES (?, ?, ?, ?)').run(id, minor, date, key ?? null);
+    await statement('INSERT INTO invoice_payments (invoice_id, amount_minor, paid_date, request_key, method, reference) VALUES (?, ?, ?, ?, ?, ?)').run(id, minor, date, key ?? null, method, reference);
     return reconcilePayments(id, invoice.total);
   });
 }
