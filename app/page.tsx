@@ -25,11 +25,11 @@ async function WelcomeNavigation() {
 async function PrimaryAction() {
   await connection();
   const current = mode();
-  const demo = <a href="/demo" className="invoice-button">Coba demo tanpa daftar</a>;
-  if (current === 'public') return <><a href="/demo" className="invoice-button primary">Coba demo tanpa daftar</a><Link href="/daftar" className="invoice-button">Buat akun gratis</Link></>;
+  const demo = <Link href="/demo" className="invoice-button">Coba demo tanpa daftar</Link>;
+  if (current === 'public') return <><Link href="/demo" className="invoice-button primary">Coba demo tanpa daftar</Link><Link href="/daftar" className="invoice-button">Buat akun gratis</Link></>;
   if (current === 'local') return <><Link href="/invoices/new" className="invoice-button primary">Buat invoice</Link>{demo}</>;
   return <>
-    {current === 'beta' && <a href="/demo" className="invoice-button primary">Coba demo tanpa daftar</a>}
+    {current === 'beta' && <Link href="/demo" className="invoice-button primary">Coba demo tanpa daftar</Link>}
     <Link href="/masuk" className={current === 'beta' ? 'invoice-button' : 'invoice-button primary'} aria-describedby={current === 'beta' ? 'beta-note' : undefined}>Masuk ke akun</Link>
     {current !== 'beta' && demo}
     {current === 'beta' && <span id="beta-note" className="welcome-note" style={{ display: 'flex', alignItems: 'center' }}>Akses beta hanya melalui undangan.</span>}

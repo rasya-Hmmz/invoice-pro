@@ -2,12 +2,14 @@ export const formatMoney = new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 2,
 }).format;
 
+const invoiceDate = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+});
+
 export function formatInvoiceDate(value?: string) {
   if (!value) return '—';
   const date = new Date(`${value}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-  }).format(date);
+  return Number.isNaN(date.getTime()) ? '—' : invoiceDate.format(date);
 }
 
 export const statusLabel: Record<string, string> = { draft: 'Draf', sent: 'Terkirim', paid: 'Lunas', canceled: 'Dibatalkan', archived: 'Diarsipkan' };

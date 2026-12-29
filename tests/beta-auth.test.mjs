@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import { runBeta } from './run-beta.mjs';
 import { withAuthFixture } from './auth-fixture.mjs';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+
+test('Form demo tersedia sebelum tujuan setelah DP ditentukan', async () => {
+  const shell = await readFile(new URL('../.next/server/app/demo.html', import.meta.url), 'utf8');
+  assert.match(shell, /<input[^>]*name="description"/);
+});
+
 for (const mode of ['local', 'beta', 'public']) test(`Bantuan dan konfirmasi sesuai mode ${mode}`, () => runBeta({ INVOICE_MODE: mode }, async root => {
   const html = async path => {
     const response = await fetch(root + path, { redirect: 'manual' });
@@ -52,7 +59,7 @@ for (const [label, config] of [['beta tanpa konfigurasi', {}], ['Vercel dengan m
   assert.match(publicHtml,/aria-label="Navigasi halaman depan"/);
   assert.match(publicHtml,/href="#cara-kerja"[^>]*>Cara kerja/);
   assert.match(publicHtml,/href="#faq"[^>]*>FAQ/);
-  assert.match(publicHtml, /<a href="\/demo" class="invoice-button(?: primary)?">Coba demo tanpa daftar<\/a>/);
+  assert.match(publicHtml, /<a(?=[^>]*href="\/demo")(?=[^>]*class="invoice-button(?: primary)?")[^>]*>Coba demo tanpa daftar<\/a>/);
   assert.match(publicHtml, /Contoh invoice/);
   assert.doesNotMatch(publicHtml, /Catat DP Rp|Harga satuan \(Rp\)/);
   const demo = await fetch(root + '/demo');

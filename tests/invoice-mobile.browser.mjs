@@ -139,7 +139,7 @@ async function followDemo(destination) {
     return false;
   }, 'DP tercatat');
   assert.match(await evaluate('document.querySelector("[role=status]").innerText'), /Sisa tagihan/);
-  assert.equal(await evaluate(`${query(action)}.innerText`), 'Buat invoice pertama');
+  await until(() => evaluate(`${query(action)}?.innerText === 'Buat invoice pertama'`), 'tujuan setelah DP');
   await tap(action);
 }
 
@@ -215,7 +215,15 @@ test('demo publik, daftar, konfirmasi, masuk, simpan invoice dan cetak PDF', asy
       await tap('form.auth-form button.primary');
     };
     try {
-        await followDemo('/daftar');
+      const demoLink = 'a[href="/demo"]';
+      await open('/', demoLink);
+      await ready(demoLink);
+      await evaluate('window.homeDocument = true');
+      await tap(demoLink);
+      await until(() => evaluate('location.pathname === "/demo" && Boolean(document.querySelector(".demo-layout"))'), 'demo');
+      assert.equal(await evaluate('window.homeDocument'), true);
+      await ready('input[name=description]');
+      await followDemo('/daftar');
       await credentials();
       await ready('a[href="/konfirmasi"]');
       await tap('a[href="/konfirmasi"]');
