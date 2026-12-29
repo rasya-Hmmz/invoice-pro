@@ -1,3 +1,10 @@
 export default function BrandMark() {
-  return <span className="invoice-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 2.75h6.5L15 6.25v11H5zM11.5 2.75v3.5H15M7.5 9.75h5m-5 3.1h5" /></svg></span>;
+  return (
+    <span className="invoice-mark" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+        <path d="M5.25 3h9.5a1 1 0 0 1 1 1v12.25l-2.875-1.5L10 16.25l-2.875-1.5-2.875 1.5V4a1 1 0 0 1 1-1Z" />
+        <path d="M7.25 7h5.5m-5.5 3h3.5" />
+      </svg>
+    </span>
+  );
 }

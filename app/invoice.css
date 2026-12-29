@@ -70,7 +70,7 @@
 .invoice-header { position: sticky; z-index: 10; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); }
 .invoice-header-inner { max-width: var(--frame); width: calc(100% - 2 * var(--gutter)); min-height: 64px; margin: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .invoice-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.04rem; font-weight: 690; letter-spacing: -.035em; min-height: 44px; }
-.invoice-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; color: var(--on-action); background: var(--action); }
+.invoice-mark { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--soft); }
 .invoice-mark svg { width: 19px; height: 19px; }
 .invoice-theme { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border-radius: 8px; padding: 6px 11px; color: var(--muted); font-size: .83rem; cursor: pointer; }
 .invoice-theme:hover { background: var(--soft); color: var(--ink); }
@@ -81,7 +81,8 @@
 .invoice-header .workspace-menu-toggle { display: none; }
 @media screen and (max-width: 700px) {
   .invoice-header-inner { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 56px; gap: 0 4px; padding-block: 4px; }
-  .invoice-header .workspace-menu-toggle { display: inline-flex; grid-column: 2; grid-row: 1; padding-inline: 8px; gap: 4px; }
+  .invoice-header .workspace-menu-toggle { display: inline-flex; grid-column: 2; grid-row: 1; padding-inline: 9px; gap: 6px; }
+  .workspace-menu-toggle[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
   .invoice-header-actions { grid-column: 3; grid-row: 1; gap: 0; }
   .invoice-header-actions .invoice-theme span { display: none; }
   .invoice-header-actions .invoice-theme { padding-inline: 0; min-width: 44px; justify-content: center; }
