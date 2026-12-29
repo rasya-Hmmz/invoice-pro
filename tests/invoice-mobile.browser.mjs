@@ -900,6 +900,7 @@ test('invoice pertama: demo, PDF dan Tandai terkirim di tiga layar', async t => 
         await followDemo('/invoices/new');
         await until(() => evaluate('Boolean(document.querySelector(".editor-controls:not(:disabled)"))'), 'editor');
         const client = `Studio ${width}`;
+        assert.equal(await evaluate(`${query('.item-description input')}.placeholder`), 'Misal: Kaos atau jasa servis');
         for (const [selector, text] of [['input[name=client_name]', client], ['.item-description input', 'Desain logo'], ['input[name$=".unit_price"]', '125000']]) {
           await tap(selector);
           assert.equal(await evaluate(`document.activeElement === ${query(selector)}`), true, selector);

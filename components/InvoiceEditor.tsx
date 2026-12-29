@@ -393,7 +393,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
                         addedRow.current = null;
                         input.focus({ preventScroll: true });
                         input.scrollIntoView({ block: 'nearest' });
-                      }} required value={row.description} onChange={e => setRow(row.key, 'description', e.target.value)} placeholder="Contoh: Jasa desain" maxLength={240} />
+                      }} required value={row.description} onChange={e => setRow(row.key, 'description', e.target.value)} placeholder="Misal: Kaos atau jasa servis" maxLength={240} />
                     </EditorField>
                     <EditorField name={quantity} className="item-quantity" label="Jumlah" error={fieldErrors[quantity]}>
                       <input {...fieldProps(quantity)} required type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" value={row.quantity} onChange={e => setRow(row.key, 'quantity', e.target.value)} />
