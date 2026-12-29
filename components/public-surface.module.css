@@ -252,20 +252,28 @@
 
 @media screen and (max-width: 760px) {
   .landing :global(.welcome-links) > a:not(:global(.invoice-button)) { display: none; }
-  .mobileMenu { display: block; position: relative; }
-  .mobileMenu summary { cursor: pointer; padding: 12px 6px; font-size: .85rem; }
+  .landing > :global(.welcome-nav) { position: relative; }
+  .mobileMenu { display: block; }
+  .mobileMenu summary { cursor: pointer; padding-inline: 9px; gap: 6px; list-style: none; }
+  .mobileMenu summary::-webkit-details-marker { display: none; }
+  .mobileMenu summary path:last-child,
+  .mobileMenu[open] summary path:first-child { display: none; }
+  .mobileMenu[open] summary path:last-child { display: initial; }
+  .mobileMenu[open] summary { background: var(--soft); color: var(--ink); }
   .mobileMenu div {
     position: absolute;
     z-index: 2;
-    left: 0;
-    width: 170px;
+    inset-inline-end: 0;
+    margin-block-start: 6px;
+    width: min(170px, 100%);
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: var(--radius);
+    padding: 4px;
     box-shadow: 0 8px 24px #0002;
   }
-  .mobileMenu a { display: block; padding: 13px 16px; }
-  .mobileMenu a:hover { background: var(--soft); }
+  .mobileMenu a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: 6px; }
+  .mobileMenu a:is(:hover, :focus-visible) { background: var(--soft); color: var(--ink); }
 }
 
 @media screen and (max-width: 480px) {
