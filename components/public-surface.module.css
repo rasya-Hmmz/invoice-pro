@@ -28,7 +28,8 @@
   }
 
   .landing :global(.welcome-copy) h1 {
-    font-size: clamp(2rem, 5vw, 4.6rem);
+    font-size: clamp(2rem, 4.5vw, 3.65rem);
+    margin-block-start: 0;
     text-wrap: balance;
   }
 
@@ -38,15 +39,6 @@
 
   .landing :global(.welcome-example) {
     border: 1px solid var(--line);
-  }
-
-  .landing :global(.welcome-overview) {
-    margin-block: 24px;
-    row-gap: 20px;
-  }
-
-  .landing :global(.welcome-overview) li p {
-    font-size: .94rem;
   }
 
   .landing :global(.welcome-faq) {
@@ -224,10 +216,6 @@
     width: 100%;
   }
 
-  .landing :global(.welcome-links) > a[aria-current='page'] {
-    display: none;
-  }
-
   .landing :global(.welcome-links) > a {
     grid-column: span 2;
     justify-content: center;
@@ -236,6 +224,11 @@
 
   .landing :global(.welcome-links) > :global(.invoice-button) {
     grid-column: span 3;
+    min-height: 44px;
+  }
+
+  .landing :global(.welcome-links) > :global(.invoice-button):last-child:nth-child(4) {
+    grid-column: 1 / -1;
   }
 
   .landing :global(.welcome-grid) {

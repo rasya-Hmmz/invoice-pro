@@ -12,7 +12,6 @@ import styles from '@/components/public-surface.module.css';
 async function WelcomeNavigation() {
   await connection();
   return <nav className="welcome-links" aria-label="Navigasi halaman depan">
-    <Link href="/" aria-current="page">Beranda</Link>
     <a href="#cara-kerja">Cara kerja</a>
     <a href="#faq">FAQ</a>
     <Link href="/bantuan">Bantuan</Link>
@@ -25,7 +24,7 @@ async function PrimaryAction() {
   await connection();
   const current = mode();
   const demo = <a href="/demo" className="invoice-button">Coba demo tanpa daftar</a>;
-  if (current === 'public') return <><Link href="/daftar" className="invoice-button primary">Buat akun gratis</Link>{demo}</>;
+  if (current === 'public') return <><a href="/demo" className="invoice-button primary">Coba demo tanpa daftar</a><Link href="/daftar" className="invoice-button">Buat akun gratis</Link></>;
   if (current === 'local') return <><Link href="/invoices/new" className="invoice-button primary">Buat invoice</Link>{demo}</>;
   return <>
     {current === 'beta' && <a href="/demo" className="invoice-button primary">Coba demo tanpa daftar</a>}
@@ -39,37 +38,39 @@ export default function WelcomePage() {
   return <div className={`welcome-page ${styles.landing}`}>
     <a href="#konten-utama" className="welcome-skip noprint">Lewati ke konten</a>
     <header className="welcome-nav welcome-wrap noprint">
-      <Link href="/" className="invoice-brand"><BrandMark />Invoice Pro</Link>
+      <Link href="/" aria-current="page" className="invoice-brand"><BrandMark />Invoice Pro</Link>
       <Suspense fallback={null}><WelcomeNavigation /></Suspense>
     </header>
     <main className="welcome-wrap" id="konten-utama" tabIndex={-1}>
       <div className="welcome-grid">
         <section className="welcome-copy noprint" aria-labelledby="welcome-title">
-          <p className="welcome-kicker">UNTUK FREELANCER DAN PEMILIK USAHA</p>
-          <h1 id="welcome-title">Buat invoice dan pantau sisa tagihan.</h1>
-          <p className="welcome-lede">Simpan invoice sebagai PDF, kirim ke pelanggan, lalu catat setiap pembayaran dari uang muka hingga lunas.</p>
+          <h1 id="welcome-title">Buat invoice, unduh PDF, dan catat pembayaran.</h1>
+          <p className="welcome-lede">Catat uang muka atau cicilan pelanggan. Invoice Pro menghitung sisa tagihan setiap kali Anda mencatat pembayaran.</p>
           <div className="welcome-actions"><Suspense fallback={null}><PrimaryAction /></Suspense></div>
         </section>
         <section className="welcome-example" aria-labelledby="example-title">
-          <div className="example-label noprint"><h2 id="example-title">Contoh invoice</h2><span>Pratinjau PDF</span></div>
+          <div className="example-label noprint"><h2 id="example-title">Contoh invoice</h2><span>Setelah bayar DP</span></div>
           <InvoiceDemo preview />
         </section>
       </div>
       <section className="welcome-how noprint" id="cara-kerja" aria-labelledby="how-title" tabIndex={-1}>
-        <div className="welcome-section-heading"><p className="welcome-kicker">ALUR KERJA</p><h2 id="how-title">Cara kerja Invoice Pro</h2></div>
-        <ol className="welcome-overview" role="list">
-          <li><span aria-hidden="true">01</span><strong>Buat invoice</strong><p>Isi nama pelanggan dan rincian barang atau jasa.</p></li>
-          <li><span aria-hidden="true">02</span><strong>Kirim PDF</strong><p>Kirim lewat WhatsApp atau email, lalu tandai invoice sebagai terkirim.</p></li>
-          <li><span aria-hidden="true">03</span><strong>Catat pembayaran</strong><p>Masukkan jumlah yang diterima. Sisa tagihan langsung diperbarui.</p></li>
-        </ol>
+        <div className="welcome-section-heading"><h2 id="how-title">Cara kerja Invoice Pro</h2></div>
         <details className="welcome-guide">
-          <summary>Panduan singkat dengan gambar</summary>
+          <summary>Panduan singkat: 3 langkah dengan gambar</summary>
           {/* A fragment inside the disclosure lets the browser reveal it on navigation. */}
           <GuideSteps />
         </details>
       </section>
       <section className="welcome-faq noprint" id="faq" aria-labelledby="faq-title" tabIndex={-1}>
-        <div className="welcome-section-heading"><p className="welcome-kicker">SEBELUM MULAI</p><h2 id="faq-title">Pertanyaan umum</h2></div>
+        <div className="welcome-section-heading"><h2 id="faq-title">Pertanyaan umum</h2></div>
+        <details className="welcome-faq-item">
+          <summary>Apakah demo menyimpan data saya?</summary>
+          <p>Tidak. Gunakan data contoh untuk mencoba pembayaran. Buat akun gratis untuk menyimpan invoice Anda.</p>
+        </details>
+        <details className="welcome-faq-item">
+          <summary>Bagaimana cara membuat invoice berulang?</summary>
+          <p>Atur jadwal mingguan atau bulanan. Setiap periode, konfirmasi pembuatan draf baru. Periksa draf dan kirim sendiri ke pelanggan.</p>
+        </details>
         <details className="welcome-faq-item">
           <summary>Invoice dikirim otomatis?</summary>
           <p>Tidak. Simpan invoice sebagai PDF, lalu kirim sendiri ke pelanggan lewat WhatsApp atau email.</p>

@@ -17,7 +17,8 @@ for (const mode of ['local', 'beta', 'public']) test(`Bantuan dan konfirmasi ses
   if (mode !== 'local') {
     const nav = target.match(/<nav[^>]*aria-label="Navigasi halaman depan"[^>]*>(.*?)<\/nav>/s)?.[1];
     assert.ok(nav);
-    for (const path of ['/', '/bantuan', '/masuk']) assert.ok(nav.includes(`href="${path}"`), path);
+    assert.match(target, /<a(?=[^>]*href="\/")(?=[^>]*aria-current="page")(?=[^>]*class="invoice-brand")[^>]*>/);
+    for (const path of ['/bantuan', '/masuk']) assert.ok(nav.includes(`href="${path}"`), path);
     assert.equal(nav.includes('href="/daftar"'), mode === 'public');
   }
   const confirmation = await html('/konfirmasi');
