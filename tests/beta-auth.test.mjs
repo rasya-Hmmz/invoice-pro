@@ -54,10 +54,11 @@ for (const [label, config] of [['beta tanpa konfigurasi', {}], ['Vercel dengan m
   assert.match(publicHtml,/href="#faq"[^>]*>FAQ/);
   assert.match(publicHtml, /<a href="\/demo" class="invoice-button(?: primary)?">Coba demo tanpa daftar<\/a>/);
   assert.match(publicHtml, /Contoh invoice/);
-  assert.doesNotMatch(publicHtml, /Catat DP Rp|Tambah desain/);
+  assert.doesNotMatch(publicHtml, /Catat DP Rp|Harga satuan \(Rp\)/);
   const demo = await fetch(root + '/demo');
   assert.equal(demo.status, 200);
   const demoHtml = await demo.text();
+  assert.match(demoHtml, /Harga satuan \(Rp\)/);
   assert.match(demoHtml, /Data tidak disimpan/);
   assert.match(demoHtml, /Catat DP Rp\s*150\.000/);
   assert.match(publicHtml,/Pertanyaan umum/);

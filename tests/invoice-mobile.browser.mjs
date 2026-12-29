@@ -143,6 +143,31 @@ async function followDemo(destination) {
   await tap(action);
 }
 
+test('Demo barang dan jasa: rincian, DP dan PDF tanpa daftar', async () => {
+  await open('/demo', '.demo-layout input[name=description]');
+  await until(() => evaluate(`Object.keys(document.querySelector('input[name=description]')).some(key => key.startsWith('__reactProps'))`), 'form demo aktif');
+  for (const [name, text] of Object.entries({ description: 'Kaos', quantity: '3', price: '40000' })) {
+    await evaluate(`document.querySelector('input[name=${name}]').select()`);
+    await cdp('Input.insertText', { text });
+  }
+  await until(() => evaluate(`document.querySelector('button.primary').innerText.includes('60.000')`), 'DP setengah total');
+  await tap('button.primary');
+  await until(() => evaluate(`document.querySelector('button.primary').innerText.startsWith('Lunasi')`), 'DP tercatat');
+  await cdp('Emulation.setEmulatedMedia', { media: 'print' });
+  try {
+    const pages = await printedPages();
+    assert.equal(pages.length, 1, JSON.stringify(pages));
+    assert.match(pages[0], /Kaos 3 .*40\.000.*120\.000.*Sudah dibayar Rp 60\.000 Sisa tagihan Rp 60\.000/);
+    assert.doesNotMatch(pages[0], /Mulai transaksi baru|Cetak \/ Simpan PDF/);
+  } finally {
+    await cdp('Emulation.setEmulatedMedia', { media: 'screen' });
+  }
+  await evaluate(`document.querySelector('input[name=description]').select()`);
+  await cdp('Input.insertText', { text: 'Jasa servis' });
+  await until(() => evaluate(`document.querySelector('button.primary').innerText.startsWith('Catat DP')`), 'DP diulang');
+  assert.match(await evaluate(`document.querySelector('.invoice-paper').innerText`), /Jasa servis/);
+});
+
 test('Demo mempertahankan DP saat nama berubah dan menghapusnya untuk transaksi baru', async () => {
   await open('/demo', 'button.invoice-button.primary');
   await until(async () => {
