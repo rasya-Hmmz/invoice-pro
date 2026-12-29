@@ -27,6 +27,7 @@ test('hanya beta menampilkan keterangan undangan di samping tombol masuk', async
   let mode;
   const render = renderComponent('../app/page.tsx', 'PrimaryAction', {
     'next/server': { connection: async () => {} },
+    '@/components/NavigationHint': () => null,
     '@/lib/beta-config': { mode: () => mode },
   });
   for (mode of ['beta', 'public', 'local', 'disabled']) {

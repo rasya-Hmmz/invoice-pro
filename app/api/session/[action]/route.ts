@@ -34,6 +34,9 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!config || !hosted() || (action !== 'logout' && !onlineStorageReady())) return message(request, 503, 'Ruang kerja beta belum tersedia.');
   const auth = betaAuth(request, config);
   const redirect = (path: string) => NextResponse.redirect(new URL(path, config.origin), 303);
+  const continueTo = (destination: string) => request.headers.get('accept') === 'application/json'
+    ? NextResponse.json({ destination })
+    : redirect(destination);
   try {
     if (action === 'logout') {
       const result = await auth.call('sign-out', {});
@@ -78,7 +81,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       if (result.status === 429) return message(request, 429, 'Terlalu banyak percobaan. Coba lagi nanti.');
       if (result.status === 403 || result.status >= 500) return message(request, 503, 'Pemulihan belum tersedia. Coba lagi nanti.');
       if (!result.ok || (result.data?.success !== true && result.data?.status !== true)) return message(request, 400, 'Kode tidak valid atau sudah kedaluwarsa.');
-      return privateResponse(redirect('/masuk?pulih=1'));
+      return privateResponse(continueTo('/masuk?pulih=1'));
     }
     if (action === 'confirm') {
       const token = form.get('token');
@@ -87,7 +90,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       if (verification.status === 429) return message(request, 429, 'Terlalu banyak percobaan. Coba lagi nanti.', true);
       if (!verification.ok || verification.data?.status !== true) return message(request, 400, 'Kode tidak valid atau sudah kedaluwarsa.', true);
       // Ignore any session emitted by verifyOtp; sign-in is explicit and separate.
-      return privateResponse(redirect('/masuk?terkonfirmasi=1'));
+      return privateResponse(continueTo('/masuk?terkonfirmasi=1'));
     }
     if (!password || password.length > 256) return message(request, 400, 'Periksa email dan kata sandi.');
     if (action === 'signup') {
@@ -107,6 +110,6 @@ export async function POST(request: NextRequest, { params }: Context) {
     const id = workspaceUser(result.data.user);
     if (!id) return auth.respond(message(request, 403, 'Akun belum terkonfirmasi atau belum punya akses.', mode() === 'public'), null);
     auth.apply(result.cookies);
-    return auth.respond(redirect('/ruang-kerja'), id);
+    return auth.respond(continueTo('/ruang-kerja'), id);
   } catch { return auth.respond(message(request, 503, 'Layanan masuk belum tersedia. Coba lagi.')); }
 }

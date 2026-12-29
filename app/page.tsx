@@ -5,6 +5,7 @@ import { connection } from 'next/server';
 import BrandMark from '@/components/BrandMark';
 import PublicFooter from '@/components/PublicFooter';
 import PublicMobileMenu from '@/components/PublicMobileMenu';
+import NavigationHint from '@/components/NavigationHint';
 import GuideSteps from '@/components/GuideSteps';
 import InvoiceDemo from '@/components/InvoiceDemo';
 import { mode } from '@/lib/beta-config';
@@ -17,8 +18,8 @@ async function WelcomeNavigation() {
     <a href="#cara-kerja">Cara kerja</a>
     <a href="#faq">FAQ</a>
     <Link href="/bantuan">Bantuan</Link>
-    <Link href="/masuk" className="invoice-button">Masuk</Link>
-    {mode() === 'public' && <Link href="/daftar" className="invoice-button primary">Daftar</Link>}
+    <Link href="/masuk" className="invoice-button">Masuk<NavigationHint /></Link>
+    {mode() === 'public' && <Link href="/daftar" className="invoice-button primary">Daftar<NavigationHint /></Link>}
   </nav>;
 }
 
@@ -26,7 +27,7 @@ async function PrimaryAction() {
   await connection();
   const current = mode();
   const demo = <Link href="/demo" className="invoice-button">Coba demo tanpa daftar</Link>;
-  if (current === 'public') return <><Link href="/demo" className="invoice-button primary">Coba demo tanpa daftar</Link><Link href="/daftar" className="invoice-button">Buat akun gratis</Link></>;
+  if (current === 'public') return <><Link href="/demo" className="invoice-button primary">Coba demo tanpa daftar<NavigationHint /></Link><Link href="/daftar" className="invoice-button">Buat akun gratis<NavigationHint /></Link></>;
   if (current === 'local') return <><Link href="/invoices/new" className="invoice-button primary">Buat invoice</Link>{demo}</>;
   return <>
     {current === 'beta' && <Link href="/demo" className="invoice-button primary">Coba demo tanpa daftar</Link>}

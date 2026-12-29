@@ -218,6 +218,25 @@ test('demo publik, daftar, konfirmasi, masuk, simpan invoice dan cetak PDF', asy
       const demoLink = 'a[href="/demo"]';
       await open('/', demoLink);
       await ready(demoLink);
+      const menu = 'details:has(summary.invoice-button)';
+      await until(() => evaluate(`Boolean(${query(menu)}?.getClientRects().length)`), 'menu publik');
+      await cdp('Emulation.setEmulatedMedia', { media: 'screen', features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      const openMenu = () => evaluate(`(() => {
+        const menu = ${query(menu)};
+        menu.open = false;
+        const panel = menu.querySelector('div');
+        panel.getBoundingClientRect();
+        menu.open = true;
+        menu.querySelector('summary').focus();
+        return panel.getAnimations().length;
+      })()`);
+      assert.equal(await openMenu(), 1);
+      await cdp('Emulation.setEmulatedMedia', { media: 'screen', features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      assert.equal(await openMenu(), 0);
+      await evaluate(`(${query(menu)}.querySelector('a').focus(), true)`);
+      await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await until(() => evaluate(`!${query(menu)}.open && document.activeElement === ${query(menu)}.querySelector('summary')`), 'fokus kembali ke menu publik');
       await evaluate('window.homeDocument = true');
       await tap(demoLink);
       await until(() => evaluate('location.pathname === "/demo" && Boolean(document.querySelector(".demo-layout"))'), 'demo');
@@ -281,6 +300,25 @@ async function printInvoice(route) {
     await cdp('Emulation.setEmulatedMedia', { media: 'screen', features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   }
 }
+
+test('menu dan tombol merespons sentuhan tanpa gerakan saat reduce', async () => {
+  await open('/invoices/new', '.editor-controls:not(:disabled)');
+  await tap('.workspace-menu-toggle');
+  const motion = () => evaluate(`['.invoice-nav', '.workspace-menu-toggle'].map(selector => {
+    const style = getComputedStyle(document.querySelector(selector));
+    return [style.animationName, style.transitionProperty];
+  })`);
+  await cdp('Emulation.setEmulatedMedia', { media: 'screen', features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  try {
+    const [menu, button] = await motion();
+    assert.notEqual(menu[0], 'none');
+    assert.match(button[1], /scale/);
+  } finally {
+    await cdp('Emulation.setEmulatedMedia', { media: 'screen', features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  }
+  assert.equal((await motion())[0][0], 'none');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".workspace-menu-toggle")).transitionDuration'), '0s');
+});
 
 test('menu pelanggan membuka kontak tersimpan dan riwayat dengan sisa pembayaran', async () => {
   await open('/pelanggan', 'main a[href="/invoices/new"]');
