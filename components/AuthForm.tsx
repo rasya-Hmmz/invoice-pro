@@ -35,10 +35,15 @@ export default function AuthForm({ action, submit, children, resendConfirmation 
     busy.current = true;
     setPending(true);
     setFeedback(null);
+    let navigating = false;
     try {
       const response = await fetch(endpoint, { method: 'POST', headers: { Accept: 'application/json' }, body, signal: AbortSignal.timeout(20000) });
-      if (response.redirected) { window.location.replace(response.url); return; }
       const result = await response.json();
+      if (response.ok && typeof result.destination === 'string') {
+        window.location.replace(result.destination);
+        navigating = true;
+        return;
+      }
       if (action === '/api/session/signup' && result.confirm === true) {
         try {
           const email = packConfirmationEmail(body.get('email') ?? '', Date.now());
@@ -47,7 +52,12 @@ export default function AuthForm({ action, submit, children, resendConfirmation 
       }
       setFeedback({ text: result.message, confirm: result.confirm === true, reset: result.reset === true, ok: response.ok });
     } catch { setFeedback({ text: 'Koneksi bermasalah. Coba lagi sebentar.', ok: false }); }
-    finally { busy.current = false; setPending(false); }
+    finally {
+      if (!navigating) {
+        busy.current = false;
+        setPending(false);
+      }
+    }
   }
   if (recoveryReady) return <section className="auth-recovery-next" aria-labelledby="recovery-next-title">
     <h2 id="recovery-next-title" ref={recoveryTitle} tabIndex={-1}>Cek email Anda</h2>

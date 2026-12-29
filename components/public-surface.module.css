@@ -250,6 +250,12 @@
 
 .mobileMenu { display: none; }
 
+@media screen and (prefers-reduced-motion: no-preference) {
+  .mobileMenu[open] div { animation: mobile-menu-enter 150ms ease-out; }
+}
+
+@keyframes mobile-menu-enter { from { opacity: .45; translate: 0 5px; } }
+
 @media screen and (max-width: 760px) {
   .landing :global(.welcome-links) > a:not(:global(.invoice-button)) { display: none; }
   .landing > :global(.welcome-nav) { position: relative; }

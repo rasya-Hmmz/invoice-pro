@@ -245,12 +245,38 @@
 .invoice-row:focus-visible { background: var(--soft); outline-offset: -2px; }
 @media screen and (prefers-reduced-motion: no-preference) {
   .invoice-app :is(.invoice-button, .invoice-row, .invoice-profile-link, .invoice-theme) {
-    transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out, opacity 140ms ease-out;
+    transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out, opacity 140ms ease-out, scale 120ms ease-out;
   }
+  .invoice-app :is(.invoice-button:not(:disabled), .invoice-theme, .invoice-row):active {
+    scale: .98;
+    transition-duration: 60ms;
+  }
+  .invoice-dialog[open] { animation: invoice-enter 150ms ease-out; }
+  .invoice-dialog[open]::backdrop { animation: invoice-feedback-in 150ms ease-out; }
   .editor-workspace :is(input, select, textarea) { transition: border-color 140ms ease-out; }
   .save-feedback { animation: invoice-feedback-in 160ms ease-out both; }
 }
 @keyframes invoice-feedback-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes invoice-enter { from { opacity: .45; translate: 0 5px; } }
+@media screen and (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .invoice-nav[data-open="true"] { animation: invoice-enter 150ms ease-out; }
+}
+@media screen and (max-width: 680px) and (min-height: 420px) and (prefers-reduced-motion: no-preference) {
+  .editor-layout.showing-preview .invoice-preview,
+  .editor-layout:not(.showing-preview) > form { animation: invoice-feedback-in 120ms ease-out; }
+}
+:is(.invoice-button, .invoice-row):has(.navigation-pending) { position: relative; }
+.navigation-pending {
+  position: absolute;
+  inset: auto 12px 3px;
+  height: 2px;
+  background: currentColor;
+  opacity: .65;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .navigation-pending { animation: invoice-progress 650ms ease-in-out infinite alternate; }
+}
+@keyframes invoice-progress { from { scale: .15 1; } to { scale: .85 1; } }
 @media (hover: none) {
   .invoice-app :is(.invoice-button:not(:disabled), .invoice-row):active { box-shadow: inset 0 0 0 2px currentColor; }
 }

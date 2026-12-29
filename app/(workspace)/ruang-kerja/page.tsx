@@ -1,6 +1,7 @@
 'use client';
 
 import WorkspaceHeading from '@/components/WorkspaceHeading';
+import NavigationHint from '@/components/NavigationHint';
 
 import { useInvoiceWorkspace } from '@/components/WorkspaceBoundary';
 
@@ -117,7 +118,7 @@ export default function InvoiceListPage() {
   return (
     <main className="invoice-workspace list-workspace">
       <WorkspaceHeading section="Ruang kerja" title="Daftar invoice" description="Buat tagihan baru atau cek status pembayaran." actions={<>
-          <Link href="/invoices/new" className="invoice-button primary"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></svg>Buat invoice</Link>
+          <Link href="/invoices/new" className="invoice-button primary"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></svg>Buat invoice<NavigationHint /></Link>
           <Link href="/katalog" className="invoice-button">Katalog item</Link>
           <Link href="/invoices/berulang" className="invoice-button">Invoice berulang{draftCount !== undefined && ` (${draftCount})`}</Link>
       </>} />
@@ -150,6 +151,7 @@ export default function InvoiceListPage() {
                   <span className="row-due"><span className="row-mobile-label">Jatuh tempo · </span><time dateTime={invoice.due_date}>{matchesCollection(invoice, today, 'due_today') ? 'Hari ini' : formatInvoiceDate(invoice.due_date)}</time></span>
                   <span className="row-status"><InvoiceStatus status={invoice.status} overdue={isOverdue(invoice, today)} partial={isPartial(invoice)} /></span>
                   <span className="row-total">{formatMoney(invoice.total)}{invoice.status === 'sent' && (invoice.balance_due ?? invoice.total) > 0 && <small>Sisa {formatMoney(invoice.balance_due ?? invoice.total)}</small>}</span>
+                  <NavigationHint />
                   <span className="row-arrow" aria-hidden="true">→</span>
                 </Link>
                 {(status === 'overdue' || isCollectionFilter(status)) && <button type="button" className="invoice-button subtle" style={{ margin: '0 14px 12px' }}

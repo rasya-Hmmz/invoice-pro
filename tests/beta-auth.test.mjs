@@ -132,8 +132,8 @@ for (const storage of ['beta','public']) test(`${storage}: memisahkan invoice, r
       assert.equal((await recover('reset',{...reset,confirmation:'not-the-same'})).status,400);
       assert.equal((await recover('reset',{...reset,token:'111111'})).status,400);
       const changed = await recover('reset',reset);
-      assert.equal(changed.status,303);
-      assert.equal(new URL(changed.headers.get('location')).pathname,'/masuk');
+      assert.equal(changed.status,200);
+      assert.deepEqual(await changed.json(), { destination: '/masuk?pulih=1' });
       assert.equal(changed.headers.getSetCookie().length,0);
       const resend = (email, origin=root) => fetch(root+'/api/session/resend-confirmation',{method:'POST',headers:{origin,accept:'application/json'},body:new URLSearchParams({email})});
       assert.equal((await resend('not-email')).status,400);
@@ -163,6 +163,10 @@ for (const storage of ['beta','public']) test(`${storage}: memisahkan invoice, r
     assert.equal(cr.status,storage === 'beta' ? 403 : 303);
     assert.ok(ar.headers.getSetCookie().some(line => line.includes('HttpOnly') && line.includes('neon-auth.session_token')));
     const cookie = response => response.headers.getSetCookie().map(line=>line.split(';',1)[0]).join('; ');
+    const jsonLogin = await fetch(root+'/api/session/login', { method:'POST', redirect:'manual', headers:{origin:root,accept:'application/json'}, body:new URLSearchParams({email:users[0].email,password:'fixture-only'}) });
+    assert.equal(jsonLogin.status, 200);
+    assert.deepEqual(await jsonLogin.json(), { destination: '/ruang-kerja' });
+    assert.equal((await fetch(root+'/ruang-kerja', { headers:{cookie:cookie(jsonLogin)}, redirect:'manual' })).status, 200);
     assert.equal(new URL(ar.headers.get('location'),root).pathname,'/ruang-kerja');
     const a=cookie(ar), b=cookie(br);
     const page = await fetch(root+'/invoices/new',{headers:{cookie:a}});
