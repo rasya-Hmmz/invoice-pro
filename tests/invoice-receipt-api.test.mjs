@@ -62,7 +62,7 @@ test('receipt is a read-only, private projection of the settled invoice', async 
   assert.equal(draft.status, 404);
   assert.deepEqual(draft.data, unavailable);
   assert.equal((await request('PATCH', invoicePath, { status: 'sent' })).status, 200);
-  const first = await request('POST', `${invoicePath}/payments`, { amount: 40.02, paid_date: '2026-06-04' });
+  const first = await request('POST', `${invoicePath}/payments`, { amount: 40.02, paid_date: '2026-06-04', method: 'Transfer', reference: 'QA-123' });
   assert.equal(first.status, 201);
   assert.equal((await request('GET', receiptPath)).status, 404);
   const settled = await request('POST', `${invoicePath}/payments`, { amount: 59.99, paid_date: '2026-06-02' });
@@ -74,6 +74,10 @@ test('receipt is a read-only, private projection of the settled invoice', async 
     invoiceNumber: created.data.invoice_number,
     clientName: 'Klien Tersimpan', senderName: 'Studio Tersimpan', senderLogo: '',
     paidDate: '2026-06-04', amountPaid: 100.01,
+    payments: [
+      { amount: 59.99, paid_date: '2026-06-02' },
+      { amount: 40.02, paid_date: '2026-06-04', method: 'Transfer', reference: 'QA-123' },
+    ],
   });
   assert.deepEqual((await request('GET', invoicePath)).data, settled.data);
   assert.equal((await request('POST', receiptPath, {})).status, 405);

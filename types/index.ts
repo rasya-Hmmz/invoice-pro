@@ -42,7 +42,7 @@ export interface InvoiceItem {
   sort_order?: number;
 }
 
-export interface InvoicePayment { id: number; amount: number; paid_date: string; voided_at?: string; void_reason?: string }
+export interface InvoicePayment { method?: string; reference?: string; id: number; amount: number; paid_date: string; voided_at?: string; void_reason?: string }
 
 export type PriceSnapshot = { tax_rate: number; total: number; items: Pick<InvoiceItem, 'description' | 'quantity' | 'unit_price'>[] };
 export interface InvoiceWithItems extends Invoice {

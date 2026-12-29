@@ -4,6 +4,7 @@ import { getSender } from './sender-profile';
 import type { InvoiceWithItems } from '../types';
 
 export type InvoiceReceipt = {
+  payments: { amount: number; paid_date: string; method?: string; reference?: string }[];
   invoiceNumber: string;
   paidDate: string;
   amountPaid: number;
@@ -39,6 +40,9 @@ export function invoiceReceipt(invoice: ReceiptSource): InvoiceReceipt | null {
 
   const { sender_name, sender_logo } = getSender(invoice);
   return {
+    payments: (invoice.payments ?? []).filter(entry => !entry.voided_at).map(({ amount, paid_date, method, reference }) => ({
+      amount, paid_date, ...(method && { method }), ...(reference && { reference }),
+    })),
     invoiceNumber: invoice.invoice_number,
     paidDate: latest,
     amountPaid: received / 100,

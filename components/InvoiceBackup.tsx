@@ -70,12 +70,12 @@ export default function InvoiceBackup({ onRestored }: { onRestored: () => void }
   }
 
   return <details className="invoice-section invoice-extra backup-tools">
-    <summary><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="4" rx="1" /><path d="M4 8v7a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8M8 11h4" /></svg><span>Cadangan data</span></summary>
+    <summary><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="4" rx="1" /><path d="M4 8v7a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8M8 11h4" /></svg><span>Cadangan data<small>JSON: hanya invoice tersimpan dan riwayat pembayaran.</small></span></summary>
     <div className="backup-content">
-      <p>Cadangan memuat invoice tersimpan dan riwayat pembayaran, bukan profil bisnis, katalog, atau draf yang belum disimpan. Invoice yang nomornya sudah ada tidak ditimpa.</p>
-      <p>File JSON menyertakan invoice yang sudah dibuat dari jadwal. Jadwal invoice berulang dan riwayat periodenya tidak ikut dicadangkan atau dipulihkan.</p>
+      <p>Invoice yang nomornya sudah ada tidak ditimpa saat pemulihan.</p>
       {accountProfiles && <p>Draf yang disetujui tetap terkunci. Gunakan file asli dari ruang kerja yang sama. Cadangan lama tanpa bukti persetujuan tidak dapat memulihkan draf tersebut.</p>}
       <p className="backup-limit">{`Batas unggah: ${limitLabel} per file`}</p>
+      <p>JSON hanya memuat invoice tersimpan (termasuk hasil jadwal) dan riwayat pembayaran. Jadwal berulang, riwayat periode, profil bisnis, katalog, dan draf belum tersimpan tidak ikut.</p>
       <div className="document-actions">
         <button type="button" className="invoice-button" onClick={() => void download()} disabled={pending !== null}>{pending === 'download' ? 'Mengunduh…' : 'Unduh cadangan'}</button>
         <button type="button" className="invoice-button" onClick={() => picker.current?.click()} disabled={pending !== null}>Pilih file cadangan</button>

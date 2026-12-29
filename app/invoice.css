@@ -503,6 +503,12 @@
   }
 }
 .paper-totals dd { white-space: nowrap; }
+.paper-payments { margin-top: 18px; }
+.paper-payments h3 { break-after: avoid; }
+.paper-payments > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--paper-line); padding-block: 8px; break-inside: avoid; }
+.paper-payments p { width: 100%; }
+.paper-totals > div { flex-wrap: wrap; }
+.paper-totals dd { margin-left: auto; }
 .paper-table { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: .9em; }
 .paper-table th, .paper-table td { padding: 9px 5px; vertical-align: top; text-align: right; border-bottom: 1px solid var(--paper-line); font-variant-numeric: tabular-nums; }
 .paper-table th { background: var(--paper-tint); color: var(--paper-ink); border-block: 1px solid var(--paper-line); font-weight: 650; }
@@ -541,7 +547,11 @@
   .invoice-header, .document-chrome, .delete-invoice, .payment-history { display: none !important; }
   .invoice-paper { container-type: normal; border: 0; border-radius: 0; padding: 0; box-shadow: none; font-size: 12pt; }
   .paper-heading h2 { font-size: 34pt; }
-  .paper-table { font-size: 1em; }
+  .paper-table { font-size: .88em; }
+  .paper-table :is(th, td):first-child { width: 32%; }
+  .paper-table th:nth-child(2) { width: 14%; }
+  .paper-table td:nth-child(n+2) { white-space: nowrap; }
+  .paper-totals { width: 360px; }
   .paper-table thead { display: table-header-group; }
   .paper-table th, .paper-total { print-color-adjust: exact; }
   .paper-heading, .paper-parties, .paper-table tr, .paper-totals { break-inside: avoid; }

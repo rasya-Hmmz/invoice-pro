@@ -1,11 +1,14 @@
 import { formatMoney, formatInvoiceDate } from '@/lib/invoice-format';
-import type { InvoiceItem } from '@/types';
+import type { InvoiceItem, InvoicePayment } from '@/types';
+import PaperPayments from './PaperPayments';
 import type { SenderProfile } from '@/lib/sender-profile';
 import SenderLogo from './SenderLogo';
 
 const decimals = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 
 interface PaperProps {
+  payments?: InvoicePayment[];
+  simulation?: boolean;
   number?: string;
   sender: SenderProfile;
   senderCountry?: string;
@@ -29,13 +32,13 @@ interface PaperProps {
   revisionOf?: string;
 }
 
-export default function InvoicePaper({ number, sender, senderCountry, clientCountry, payment, client, email, address, issued, due, notes, items, subtotal, tax, taxRate, total, received, balance, canceled, archived, revisionOf }: PaperProps) {
+export default function InvoicePaper({ payments, simulation, number, sender, senderCountry, clientCountry, payment, client, email, address, issued, due, notes, items, subtotal, tax, taxRate, total, received, balance, canceled, archived, revisionOf }: PaperProps) {
   return (
     <article className="invoice-paper" aria-label="Dokumen invoice">
       <header className="paper-heading">
         <div>
           <h2>Invoice</h2>
-          <p className="paper-number">{number || 'Nomor dibuat saat disimpan'}</p>
+          <p className="paper-number">{number || 'Nomor dibuat saat disimpan'}{simulation && <strong> · SIMULASI</strong>}</p>
           {canceled && <p className="paper-canceled">DIBATALKAN — JANGAN BAYAR</p>}
           {archived && <p className="paper-canceled">DRAF DIARSIPKAN — JANGAN BAYAR</p>}
           {revisionOf && <p className="paper-number">Revisi dari {revisionOf}</p>}
@@ -82,6 +85,7 @@ export default function InvoicePaper({ number, sender, senderCountry, clientCoun
         </dl>
         {payment?.trim() && <section className="paper-payment"><h3 className="paper-label">Informasi pembayaran</h3><p className="paper-copy">{payment}</p></section>}
       </div>
+      {payments && <PaperPayments payments={payments} />}
       {notes?.trim() && <section className="paper-notes"><h3 className="paper-label">Catatan</h3><p className="paper-copy">{notes}</p></section>}
     </article>
   );

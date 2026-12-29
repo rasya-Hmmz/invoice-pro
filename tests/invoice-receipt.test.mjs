@@ -52,6 +52,7 @@ test('receipt includes the sum and latest date of active ledger entries only', (
   const receipt = invoiceReceipt({ ...invoice, payments });
   assert.equal(receipt?.amountPaid, 100.01);
   assert.equal(receipt?.paidDate, '2026-06-04');
+  assert.deepEqual(receipt?.payments, payments.slice(0, 2).map(({ amount, paid_date }) => ({ amount, paid_date })));
   assert.equal(invoiceReceipt({ ...invoice, payments: payments.slice(1) }), null);
   assert.equal(invoiceReceipt({ ...invoice, payments: payments.slice(2) }), null);
 });

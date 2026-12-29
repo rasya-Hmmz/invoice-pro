@@ -1,3 +1,4 @@
+import { paymentDetail } from './payment-details';
 import { invoiceTransaction, statement } from './invoice-query';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { betaConfig, mode } from './beta-config';
@@ -15,7 +16,7 @@ const optional = ['sender_name', 'sender_address', 'sender_contact', 'sender_log
 const amounts = ['subtotal', 'tax_rate', 'tax_amount', 'total'] as const;
 type RecordData = Record<(typeof required)[number] | (typeof optional)[number], string> & Record<(typeof amounts)[number], number>;
 type LineData = { description: string; quantity: number; unit_price: number; amount: number; sort_order: number };
-type BackupPayment = { paid_date: string; amount_minor: number; voided_at: string; void_reason: string };
+type BackupPayment = { method: string; reference: string; paid_date: string; amount_minor: number; voided_at: string; void_reason: string };
 type BackupInvoice = RecordData & { sender_country_code: string; client_country_code: string; items: LineData[]; payments: BackupPayment[]; price_approved_at: string; price_audit: string };
 const invalid = () => new InvoiceInputError('File cadangan tidak valid atau tidak didukung.');
 
@@ -40,7 +41,14 @@ function draftProof(invoice: BackupInvoice | (Invoice & { items: InvoiceItem[]; 
   if (invoice.sender_country_code || invoice.client_country_code) fields.push(invoice.sender_country_code, invoice.client_country_code);
   const items = invoice.items.map(item => [item.description, item.quantity, item.unit_price, item.amount, item.sort_order]);
   const data = [mode(), workspaceId, BACKUP_VERSION, fields, items, invoice.price_approved_at];
-  if (invoice.price_audit || invoice.revision_of) data.push(invoice.price_audit, JSON.stringify(invoice.payments));
+  if (invoice.price_audit || invoice.revision_of) {
+    const payments = invoice.payments.map(({ amount_minor, paid_date, voided_at, void_reason, method, reference }) => {
+      // Preserve the signed field order of backups created before payment details existed.
+      const original = { amount_minor, paid_date, voided_at, void_reason };
+      return method || reference ? { ...original, method, reference } : original;
+    });
+    data.push(invoice.price_audit, JSON.stringify(payments));
+  }
   return createHmac('sha256', key).update(JSON.stringify(data)).digest();
 }
 
@@ -79,7 +87,10 @@ function decodeBackup(value: unknown, workspaceId?: string): BackupInvoice[] {
       if (!Number.isSafeInteger(amount_minor) || amount_minor < 1 || amount_minor > MAX_PAYMENT_MINOR || !isCalendarDate(row.paid_date)) throw invalid();
       const voided_at = safeText(row.voided_at ?? ''), void_reason = safeText(row.void_reason ?? '');
       if (voided_at ? !isAuditTime(voided_at) || !auditReason(void_reason) : void_reason) throw invalid();
-      return { amount_minor, paid_date: row.paid_date, voided_at, void_reason };
+      const method = paymentDetail(row.method, 40);
+      const reference = paymentDetail(row.reference, 100);
+      if (method === null || reference === null) throw invalid();
+      return { method, reference, amount_minor, paid_date: row.paid_date, voided_at, void_reason };
     }) : [];
     if (payments.length) {
       if (fields.status === 'archived') throw invalid();
@@ -155,7 +166,7 @@ export function exportBackup(workspaceId?: string) {
       if (!list) { list = []; parts.set(row.invoice_id, list); }
       list.push(row);
     }
-    const paymentRows = (await statement('SELECT invoice_id, amount_minor, paid_date, voided_at, void_reason FROM invoice_payments ORDER BY paid_date, id').all()) as (BackupPayment & { invoice_id: number })[];
+    const paymentRows = (await statement('SELECT invoice_id, amount_minor, paid_date, method, reference, voided_at, void_reason FROM invoice_payments ORDER BY paid_date, id').all()) as (BackupPayment & { invoice_id: number })[];
     const payments = new Map<number, BackupPayment[]>();
     for (const { invoice_id, ...row } of paymentRows) {
       const existing = payments.get(invoice_id);
@@ -208,14 +219,14 @@ export function restoreBackup(invoices: BackupInvoice[]) {
       sender_country_code, client_country_code)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const insertItem = statement('INSERT INTO invoice_items (invoice_id, description, quantity, unit_price, amount, sort_order) VALUES (?, ?, ?, ?, ?, ?)');
-    const insertPayment = statement('INSERT INTO invoice_payments (invoice_id, amount_minor, paid_date, voided_at, void_reason) VALUES (?, ?, ?, ?, ?)');
+    const insertPayment = statement('INSERT INTO invoice_payments (invoice_id, amount_minor, paid_date, voided_at, void_reason, method, reference) VALUES (?, ?, ?, ?, ?, ?, ?)');
     let restored = 0;
     for (const invoice of invoices) {
       if (await find.get(invoice.invoice_number)) continue;
       if (invoice.revision_of && !['archived','canceled'].includes(invoice.status) && await statement("SELECT 1 FROM invoices WHERE revision_of=? AND status NOT IN ('archived','canceled')").get(invoice.revision_of)) throw invalid();
       const id = Number((await insert.run(...[...required, ...optional, ...amounts].map(key => invoice[key]), invoice.price_approved_at, invoice.price_audit, invoice.sender_country_code, invoice.client_country_code)).lastInsertRowid);
       for (const item of invoice.items) await insertItem.run(id, item.description, item.quantity, item.unit_price, item.amount, item.sort_order);
-      for (const entry of invoice.payments) await insertPayment.run(id, entry.amount_minor, entry.paid_date, entry.voided_at, entry.void_reason);
+      for (const entry of invoice.payments) await insertPayment.run(id, entry.amount_minor, entry.paid_date, entry.voided_at, entry.void_reason, entry.method, entry.reference);
       restored++;
     }
     if (mode() === 'local') for (const invoice of invoices) {
