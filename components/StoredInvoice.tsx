@@ -86,7 +86,7 @@ function InvoiceRecord({ id, mode }: { id: string; mode: RecordMode }) {
       <div className="document-chrome">
         <BackLink href="/ruang-kerja" destination="daftar invoice" scroll={false} />
         <WorkspaceHeading section="Detail invoice" title={result.invoice_number} actionsClassName="detail-actions" actions={<>
-            {(pending || (result.status === 'paid' && !result.paid_date && !result.payments?.length)) && <RecordPayment invoice={result} onSaved={setResult} />}
+            {result.status === 'paid' && !result.paid_date && !result.payments?.length && <RecordPayment invoice={result} onSaved={setResult} />}
             {receiptAvailable && <Link className="invoice-button primary" href={`/invoices/${result.id}/receipt`}>Lihat kuitansi</Link>}
             <button type="button" className={`invoice-button ${pending || receiptAvailable ? '' : 'primary'}`} onClick={() => {
               const title = document.title;
@@ -98,7 +98,14 @@ function InvoiceRecord({ id, mode }: { id: string; mode: RecordMode }) {
           <div className="document-meta" aria-live="polite"><span>{result.client_name}</span><InvoiceStatus status={result.status} overdue={isOverdue(result, today)} partial={isPartial(result)} />
             {result.status === 'paid' && result.paid_date && <span className="payment-date">Dibayar <time dateTime={result.paid_date}>{formatInvoiceDate(result.paid_date)}</time></span>}
           </div>
-          {pending && <div className="detail-balance" aria-live="polite"><span>Sisa tagihan · Jatuh tempo {formatInvoiceDate(result.due_date)}</span><strong>{formatMoney(result.balance_due ?? result.total)}</strong></div>}
+          {pending && <div className="detail-balance">
+            <div aria-live="polite">
+              <span>Sisa tagihan</span>
+              <strong>{formatMoney(result.balance_due ?? result.total)}</strong>
+              <span>Jatuh tempo {formatInvoiceDate(result.due_date)}</span>
+            </div>
+            <RecordPayment invoice={result} onSaved={setResult} />
+          </div>}
         </WorkspaceHeading>
         {savedNotice && result.status !== 'archived' && <p className="save-feedback" role="status">{savedNotice === 'edit' ? 'Perubahan tersimpan.' : 'Draf invoice tersimpan.'}</p>}
         {result.status === 'draft' && <p className="detail-notice">{result.price_approved_at ? 'Harga disetujui. Draf terkunci. ' : null}{account !== 'local' && !result.price_approved_at ? 'Harga harus disetujui akun yang berwenang sebelum pengiriman.' : <>Simpan PDF dan kirim sendiri ke pelanggan. Setelah dikirim, pilih <strong>Tandai terkirim</strong> supaya pembayaran bisa dicatat.</>}</p>}

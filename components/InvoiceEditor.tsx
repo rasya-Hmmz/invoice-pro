@@ -7,7 +7,7 @@ import { invoiceNoticeKey } from '@/lib/invoice-notice';
 import { browserStorageKey } from '@/lib/browser-workspace';
 import { useInvoiceWorkspace } from '@/components/WorkspaceBoundary';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import BackLink from '@/components/BackLink';
 import { useRouter } from 'next/navigation';
@@ -64,6 +64,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const firstInvalid = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [showPreview, setShowPreview] = useState(true);
+  const [mobilePreview, setMobilePreview] = useState(false);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const formPosition = useRef<number | null>(null);
@@ -78,26 +79,28 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
 
   function openMobilePreview() {
     formPosition.current ??= window.scrollY;
-    if (showPreview) jumpToPreview();
-    else {
-      jumpAfterReveal.current = true;
-      setShowPreview(true);
-    }
+    if (mobilePreview) return jumpToPreview();
+    jumpAfterReveal.current = true;
+    setShowPreview(true);
+    setMobilePreview(true);
   }
 
   function returnToForm() {
+    setMobilePreview(false);
+  }
+
+  useLayoutEffect(() => {
+    if (mobilePreview) {
+      if (jumpAfterReveal.current) jumpToPreview();
+      jumpAfterReveal.current = false;
+      return;
+    }
+    if (formPosition.current === null) return;
     const top = formPosition.current ?? 0;
     formPosition.current = null;
     previewButton.current?.focus({ preventScroll: true });
     window.scrollTo({ top, behavior: previewScrollBehavior(window.matchMedia?.bind(window)) });
-  }
-
-  useEffect(() => {
-    if (showPreview && jumpAfterReveal.current) {
-      jumpAfterReveal.current = false;
-      jumpToPreview();
-    }
-  }, [showPreview]);
+  }, [mobilePreview]);
 
   useEffect(() => {
     if (error) saveError.current?.focus();
@@ -240,6 +243,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mobilePreview) returnToForm();
     if (submitting.current || !ready || logoBusy) return;
     if (invoice && (!editVersion || editConflict)) {
       if (!editVersion) setError('Versi invoice belum tersedia. Muat ulang halaman sebelum menyimpan.');
@@ -345,7 +349,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
           <button type="button" className="invoice-button editor-preview-toggle" aria-expanded={showPreview} aria-controls="invoice-preview" onClick={() => setShowPreview(value => !value)}><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2" /></svg>{showPreview ? 'Sembunyikan pratinjau' : 'Tampilkan pratinjau'}</button>
           } />
       </div>
-      <div className={showPreview ? 'editor-layout with-preview' : 'editor-layout'}>
+      <div className={`editor-layout${showPreview ? ' with-preview' : ''}${mobilePreview ? ' showing-preview' : ''}`}>
         <form id="invoice-editor-form" noValidate onChange={fieldChanged} onSubmit={save} className="invoice-form">
           {invoice && staleDraft && <p role="status" className="draft-notice">Draf browser lama tidak dimuat karena versinya tidak cocok. Form ini menampilkan versi invoice yang tersimpan.</p>}
           <dialog className="invoice-dialog" ref={discardDialog} aria-labelledby="discard-draft-title">
@@ -454,8 +458,11 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
       </div>
       <div className="mobile-editor-bar" role="group" aria-label="Aksi cepat invoice">
         <div className="mobile-editor-total"><span>Total invoice</span><strong aria-live="polite">{formatMoney(totals.total)}</strong></div>
-        <button ref={previewButton} type="button" className="invoice-button" aria-controls="invoice-preview" onClick={openMobilePreview}>Pratinjau</button>
-        <button type="submit" form="invoice-editor-form" className="invoice-button primary" disabled={!ready || saving || logoBusy || editConflict}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
+        <div className="editor-switch" role="group" aria-label="Tampilan invoice">
+          <button type="button" className="invoice-button" aria-pressed={!mobilePreview} aria-controls="invoice-editor-form" onClick={returnToForm}>Isi invoice</button>
+          <button ref={previewButton} type="button" className="invoice-button" aria-pressed={mobilePreview} aria-controls="invoice-preview" onClick={openMobilePreview}>Pratinjau</button>
+        </div>
+        <button type="submit" form="invoice-editor-form" className="invoice-button primary" disabled={!ready || saving || logoBusy || editConflict}>{saving ? 'Menyimpan…' : invoice ? 'Simpan perubahan' : 'Simpan draf'}</button>
       </div>
     </main>
   );

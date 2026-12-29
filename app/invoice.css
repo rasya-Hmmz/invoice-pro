@@ -11,7 +11,7 @@
 .welcome-skip:focus { transform: none; }
 .welcome-page :where(#konten-utama, #cara-kerja, #faq):focus { outline: none; }
 .welcome-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(23px, 5vw, 68px); align-items: center; padding-block: clamp(34px, 6vw, 84px) clamp(28px, 5vw, 62px); }
-.demo-wrap { max-width: 640px; padding-bottom: 32px; }
+.demo-wrap { padding-bottom: 32px; }
 .demo-wrap .welcome-example { margin-top: 20px; }
 .welcome-copy h1 { max-width: 21ch; font-size: clamp(2.3rem, 5.6vw, 4.9rem); font-weight: 720; line-height: 1.03; letter-spacing: -.065em; margin-block: 12px 15px; }
 .welcome-lede { max-width: 40ch; font-size: clamp(1rem, 1.8vw, 1.2rem); color: var(--muted); line-height: 1.55; }
@@ -232,7 +232,14 @@
 :is(.list-query, .invoice-form) input::placeholder, .invoice-form textarea::placeholder { color: var(--muted); }
 .list-columns, .invoice-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.05fr) 15px; gap: 13px; padding: 12px 18px; align-items: center; }
 .list-columns { border-block: 1px solid var(--line); background: var(--soft); color: var(--muted); font-size: .75rem; font-weight: 620; }
-.invoice-row { min-height: 67px; font-size: .88rem; overflow-wrap: anywhere; }
+.invoice-row { min-height: 76px; font-size: .88rem; overflow-wrap: anywhere; }
+.list-workspace .workspace-heading-actions > .primary { order: 1; min-height: 48px; padding-inline: 20px; }
+@media screen and (max-width: 540px) {
+  .list-workspace .workspace-heading-actions > .primary { order: -1; }
+  .invoice-rows { display: grid; gap: 8px; padding: 10px; }
+  .invoice-rows li, .invoice-rows li + li { border: 1px solid var(--line); border-radius: 10px; }
+  .invoice-row { border-radius: inherit; }
+}
 .invoice-row:hover { background: var(--soft); }
 .invoice-row:focus-visible { background: var(--soft); outline-offset: -2px; }
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -262,9 +269,11 @@
 .payment-date { width: 100%; }
 .document-chrome .workspace-heading-copy { flex-basis: 100%; }
 .detail-actions > :is(a, button, details) { flex-shrink: 0; }
-.detail-balance { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 12px 14px; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.detail-balance { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 16px 20px; margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.detail-balance > div { display: grid; gap: 4px; min-width: 0; }
+.detail-balance strong { font-size: clamp(1.35rem, 3vw, 1.85rem); overflow-wrap: anywhere; }
 .detail-balance span, .detail-notice { color: var(--muted); font-size: .85rem; }
-.detail-balance strong { font-variant-numeric: tabular-nums; font-size: 1.22rem; white-space: nowrap; }
+.detail-balance strong { font-variant-numeric: tabular-nums; }
 .detail-notice { margin: 0 0 9px; overflow-wrap: anywhere; }
 .invoice-action-menu { position: relative; }
 .invoice-action-menu summary { list-style: none; }
@@ -279,6 +288,7 @@
   .detail-actions .invoice-action-menu { flex: 0 0 auto; margin-inline-start: auto; }
   .detail-actions summary { padding-inline: 10px; }
   .detail-balance { padding: 10px 12px; }
+  .detail-balance .payment-action { width: 100%; }
 }
 .payment-void-label { color: var(--muted); font-size: .75rem; }
 .payment-void-note { grid-column: 1/-1; color: var(--muted); font-size: .78rem; }
@@ -336,7 +346,7 @@
   .editor-layout, .editor-layout.with-preview { max-width: 680px; margin-inline: auto; }
 }
 @media (min-width: 990px) {
-  .editor-layout.with-preview { grid-template-columns: minmax(0, 1fr) minmax(0, .94fr); }
+  .editor-layout.with-preview { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
   .invoice-preview { position: sticky; top: 82px; }
   .mobile-preview-link { display: none; }
 }
@@ -388,8 +398,8 @@
 .mobile-editor-bar, .mobile-preview-back { display: none; }
 #preview-heading { scroll-margin-top: 76px; }
 @media screen and (max-width: 680px) and (min-height: 420px) {
-  :root:has(.editor-workspace) { scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
-  .editor-workspace { padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+  :root:has(.editor-workspace) { scroll-padding-bottom: calc(154px + env(safe-area-inset-bottom, 0px)); }
+  .editor-workspace { padding-bottom: calc(174px + env(safe-area-inset-bottom, 0px)); }
   .editor-workspace :is(input, select, textarea, .invoice-error) { scroll-margin-top: 74px; }
   .editor-preview-toggle, .editor-inline-actions, .mobile-preview-link, .editor-save:not(:has(.draft-notice)) { display: none; }
   .mobile-editor-bar {
@@ -398,7 +408,13 @@
     padding: 7px max(var(--gutter), env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
     background: var(--panel); border-top: 1px solid var(--line);
   }
+  .editor-layout:not(.showing-preview) .invoice-preview,
+  .editor-layout.showing-preview > form { display: none; }
   .mobile-editor-bar .invoice-button { padding-inline: 8px; }
+  .mobile-editor-bar > button, .editor-switch { grid-column: 1 / -1; }
+  .editor-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; background: var(--soft); border-radius: 10px; }
+  .editor-switch .invoice-button { background: transparent; border-color: transparent; color: var(--muted); }
+  .editor-switch [aria-pressed=true] { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 680; }
   .mobile-editor-total { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; min-width: 0; }
   .mobile-editor-total span { color: var(--muted); font-size: .78rem; }
   .mobile-editor-total strong { min-width: 0; font-size: .98rem; line-height: 1.25; overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }

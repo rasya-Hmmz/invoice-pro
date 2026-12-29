@@ -12,6 +12,14 @@ import styles from '@/components/public-surface.module.css';
 async function WelcomeNavigation() {
   await connection();
   return <nav className="welcome-links" aria-label="Navigasi halaman depan">
+    <details className={styles.mobileMenu}>
+      <summary>Menu</summary>
+      <div>
+        <a href="#cara-kerja">Cara kerja</a>
+        <a href="#faq">FAQ</a>
+        <Link href="/bantuan">Bantuan</Link>
+      </div>
+    </details>
     <a href="#cara-kerja">Cara kerja</a>
     <a href="#faq">FAQ</a>
     <Link href="/bantuan">Bantuan</Link>

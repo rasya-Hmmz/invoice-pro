@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { mode } from '@/lib/beta-config';
 import InvoiceDemo from '@/components/InvoiceDemo';
+import BrandMark from '@/components/BrandMark';
 import styles from '@/components/public-surface.module.css';
 
 export const metadata = { title: 'Demo invoice' };
@@ -18,7 +19,7 @@ export default function DemoPage() {
   return <main className={`welcome-page ${styles.landing}`}>
     <div className="welcome-wrap demo-wrap">
       <nav className="welcome-nav noprint" aria-label="Navigasi demo">
-        <Link href="/" className="invoice-brand">Invoice Pro</Link>
+        <Link href="/" className="invoice-brand"><BrandMark />Invoice Pro</Link>
         <Link href="/" className="invoice-button">Kembali ke beranda</Link>
       </nav>
       <section className="welcome-example" aria-labelledby="example-title">
