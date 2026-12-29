@@ -232,7 +232,7 @@ test('demo mengarahkan pengguna ke pratinjau invoice pertama setelah DP', async 
   await until(() => evaluate(`location.pathname === '/invoices/new' && Boolean(document.querySelector('.editor-controls:not(:disabled)'))`), 'editor');
   await until(async () => {
     if (await evaluate(`document.activeElement?.id === 'preview-heading'`)) return true;
-    await tap('.mobile-editor-bar button[type=button]');
+    await tap('.editor-switch button[aria-controls="invoice-preview"]');
     return false;
   }, 'pratinjau');
   const pdf = await cdp('Page.printToPDF', { preferCSSPageSize: true });
@@ -348,8 +348,10 @@ test('kode negara di editor, draf, pratinjau, duplikat dan PDF', async () => {
   await until(() => evaluate(`${query(sender)}?.offsetWidth`),'kolom negara');
   await enter(sender,'ID');
   await enter(client,'ZZ');
+  await tap('.editor-switch button[aria-controls="invoice-preview"]');
   await tap(submit);
   await until(() => evaluate(`${query(client)}.getAttribute('aria-invalid') === 'true'`),'validasi ISO');
+  assert.equal(await evaluate(`document.activeElement === ${query(client)} && ${query(client)}.offsetWidth > 0`), true);
   await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});
   await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});
   await cdp('Input.insertText',{text:'SG'});
@@ -411,10 +413,13 @@ test('adding an item on mobile focuses its new description', async () => {
 
 test('reopening the mobile preview does not overwrite the form return position', async () => {
   await open('/invoices/new', '.editor-controls:not(:disabled)');
+  assert.equal(await evaluate('document.querySelector("#invoice-preview").offsetWidth'), 0);
+  assert.equal(await evaluate('document.querySelector(".mobile-editor-bar button[type=submit]").innerText'), 'Simpan draf');
   const originY = await evaluate(`(() => { window.scrollTo(0, 350); return window.scrollY; })()`);
-  const previewButton = '.mobile-editor-bar button[type=button]';
+  const previewButton = '.editor-switch button[aria-controls="invoice-preview"]';
   await tap(previewButton);
-  await until(() => evaluate(`document.activeElement?.id === 'preview-heading' && scrollY > ${originY}`), 'jump to preview');
+  await until(() => evaluate(`document.activeElement?.id === 'preview-heading'`), 'jump to preview');
+  assert.equal(await evaluate('document.querySelector("#invoice-editor-form").offsetWidth'), 0);
   await tap(previewButton);
   await tap('.mobile-preview-back');
   assert.equal(await evaluate('window.scrollY'), originY);
@@ -607,6 +612,7 @@ test('secondary reminder lives in Lainnya and opens without the mobile keyboard'
 test('the mobile payment dialog opens without an active text field and accepts a decimal partial payment', async () => {
   const id = await sentInvoice();
   await open(`/invoices/${id}`, '.payment-action');
+  assert.ok(await evaluate('document.querySelector(".detail-balance .payment-action") !== null'));
   await tap('.payment-action');
   await until(() => evaluate('Boolean(document.querySelector("dialog[open] #payment-title"))'), 'payment dialog');
   assert.equal(await evaluate('document.activeElement.id'), 'payment-title');
@@ -895,7 +901,7 @@ test('invoice pertama: demo, PDF dan Tandai terkirim di tiga layar', async t => 
           assert.equal(await evaluate(`document.activeElement === ${query(selector)}`), true, selector);
           await cdp('Input.insertText', { text });
         }
-        if (width < 681) await tap('.mobile-editor-bar button[type=button]');
+        if (width < 681) await tap('.editor-switch button[aria-controls="invoice-preview"]');
         await until(() => evaluate(`${query('#invoice-preview')}?.innerText.includes('${client}')`), 'pratinjau');
         assert.match(await evaluate(`${query('#invoice-preview')}.innerText`), /125[.,]000/);
         await checkLayout();

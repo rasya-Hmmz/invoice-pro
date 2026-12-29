@@ -18,7 +18,7 @@ export default function InvoiceDemo({ preview = false, destination }: { preview?
   const paper = <InvoicePaper simulation sender={{ ...emptySender, sender_name: 'Studio Contoh' }} number="INV-CONTOH-001" client={client} issued="2026-12-01" due="2026-12-15"
     items={[{ description: 'Desain label produk', quantity, unit_price: unit, amount: total }]} subtotal={total} tax={0} taxRate={0} total={total} received={received} balance={balance} notes="Simulasi · Bukan tagihan asli" />;
   if (preview) return paper;
-  return <>
+  return <div className="demo-layout">
     <div className="invoice-form invoice-fields noprint">
       <label>Pelanggan<input value={client} maxLength={40} onChange={e => setClient(e.target.value)} /></label>
       <label>Harga per desain (Rp)<input inputMode="numeric" value={price} onChange={e => {
@@ -42,5 +42,5 @@ export default function InvoiceDemo({ preview = false, destination }: { preview?
       <Link href={destination} className="invoice-button primary">Buat invoice pertama</Link>
       {destination !== '/invoices/new' && <span>{destination === '/daftar' ? 'Daftar gratis' : 'Masuk'} untuk mulai. Data demo tidak disalin.</span>}
     </div>}
-  </>;
+  </div>;
 }
