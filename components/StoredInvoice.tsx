@@ -108,7 +108,14 @@ function InvoiceRecord({ id, mode }: { id: string; mode: RecordMode }) {
           </div>}
         </WorkspaceHeading>
         {savedNotice && result.status !== 'archived' && <p className="save-feedback" role="status">{savedNotice === 'edit' ? 'Perubahan tersimpan.' : 'Draf invoice tersimpan.'}</p>}
-        {result.status === 'draft' && <p className="detail-notice">{result.price_approved_at ? 'Harga disetujui. Draf terkunci. ' : null}{account !== 'local' && !result.price_approved_at ? 'Harga harus disetujui akun yang berwenang sebelum pengiriman.' : <>Simpan PDF dan kirim sendiri ke pelanggan. Setelah dikirim, pilih <strong>Tandai terkirim</strong> supaya pembayaran bisa dicatat.</>}</p>}
+        {result.status === 'draft' && <p className="detail-notice">
+          {result.price_approved_at ? 'Harga disetujui. Draf terkunci. ' : null}
+          Sudah terima DP? Pembayaran baru bisa dicatat setelah invoice berstatus Terkirim.{' '}
+          {!result.price_approved_at && (canApprove
+            ? <>Pilih <strong>Setujui harga</strong> dulu. </>
+            : account !== 'local' && 'Minta akun yang berwenang menyetujui harga dulu. ')}
+          Simpan PDF dan kirim sendiri ke pelanggan. Pilih <strong>Tandai terkirim</strong>, lalu <strong>Catat pembayaran</strong>.
+        </p>}
         {mode === 'edit' && result.status !== 'draft' && <p className="detail-notice">{result.status === 'archived' ? 'Draf diarsipkan. Buat duplikat untuk memulai draf baru.' : 'Invoice terbit dikunci. Pakai menu Lainnya untuk membuat revisi jika memenuhi syarat.'}</p>}
       </div>
       <PaymentHistory invoice={result} onSaved={setResult} />

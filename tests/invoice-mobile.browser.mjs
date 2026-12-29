@@ -319,12 +319,16 @@ test('tinjauan persetujuan harga dan draf terkunci dengan respons API simulasi',
   try {
     const route = `/invoices/${id}`;
     await open(route, '.lifecycle-send:not(:disabled)');
+    assert.match(await evaluate(`${query('.detail-notice')}.innerText`), /DP.*Setujui harga.*Tandai terkirim.*Catat pembayaran/);
     await tap('.lifecycle-send');
     await until(() => evaluate('document.querySelector("dialog[open] #lifecycle-title")?.innerText.includes("Setujui harga")'), 'persetujuan');
     assert.match(await evaluate('document.querySelector("dialog[open]").innerText'), /Jasa[\s\S]*Total: Rp\s*500[\s\S]*Belum diisi/);
     assert.equal(await evaluate('document.querySelector("dialog[open] a").innerText'), 'Edit draf');
     await evaluate('sessionStorage.locked = "1"');
     await open(route, '.lifecycle-send');
+    const lockedNotice = await evaluate(`${query('.detail-notice')}.innerText`);
+    assert.match(lockedNotice, /Harga disetujui.*Tandai terkirim.*Catat pembayaran/);
+    assert.doesNotMatch(lockedNotice, /Setujui harga/);
     await tap('.lifecycle-send');
     await until(() => evaluate('document.querySelector("dialog[open] #lifecycle-title")?.innerText.includes("Tandai terkirim")'), 'tinjauan terkunci');
     assert.equal(await evaluate('document.querySelector("dialog[open] a") === null'), true);
@@ -887,7 +891,7 @@ test('invoice pertama: demo, PDF dan Tandai terkirim di tiga layar', async t => 
         await cdp('Emulation.setTouchEmulationEnabled', { enabled: mobile });
         // Each viewport represents a new visitor to the isolated local server.
         await cdp('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
-        await evaluate('sessionStorage.clear()');
+        await evaluate(`if (location.origin === ${JSON.stringify(origin)}) sessionStorage.clear()`);
         await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
         const checkLayout = async () => {
           assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true);
