@@ -59,7 +59,7 @@ export default function InvoicePaper({ payments, simulation, number, sender, sen
         </div>}
         <div>
           <p className="paper-label">Ditagihkan kepada</p>
-          <p className="paper-name">{client.trim() || '—'}</p>
+          <p suppressHydrationWarning={simulation} className="paper-name">{client.trim() || '—'}</p>
           {email && <p className="paper-muted">{email}</p>}
           {address && <p className="paper-muted paper-copy">{address}</p>}
           {clientCountry && <p className="paper-muted">Negara: {clientCountry}</p>}
@@ -69,18 +69,21 @@ export default function InvoicePaper({ payments, simulation, number, sender, sen
         <thead><tr><th scope="col">Barang / jasa</th><th scope="col" aria-label="Kuantitas"><span className="paper-qty-full">Kuantitas</span><span aria-hidden="true" className="paper-qty-short">Jml.</span></th><th scope="col">Harga satuan</th><th scope="col">Jumlah</th></tr></thead>
         <tbody>{items.length ? items.map((item, index) => (
           <tr key={item.id ?? index}>
-            <td>{item.description || '—'}</td><td>{decimals.format(item.quantity)}</td><td>{formatMoney(item.unit_price)}</td><td>{formatMoney(item.amount ?? item.quantity * item.unit_price)}</td>
+            <td suppressHydrationWarning={simulation}>{item.description || '—'}</td>
+            <td suppressHydrationWarning={simulation}>{decimals.format(item.quantity)}</td>
+            <td suppressHydrationWarning={simulation}>{formatMoney(item.unit_price)}</td>
+            <td suppressHydrationWarning={simulation}>{formatMoney(item.amount ?? item.quantity * item.unit_price)}</td>
           </tr>
         )) : <tr><td colSpan={4} className="paper-muted">Belum ada barang atau jasa.</td></tr>}</tbody>
       </table></div>
       <div className="paper-settlement">
         <dl className="paper-totals">
-          <div><dt>Subtotal</dt><dd>{formatMoney(subtotal)}</dd></div>
+          <div><dt>Subtotal</dt><dd suppressHydrationWarning={simulation}>{formatMoney(subtotal)}</dd></div>
           <div><dt>Pajak ({decimals.format(taxRate * 100)}%)</dt><dd>{formatMoney(tax)}</dd></div>
-          <div className="paper-total"><dt>Total tagihan (IDR)</dt><dd>{formatMoney(total)}</dd></div>
+          <div className="paper-total"><dt>Total tagihan (IDR)</dt><dd suppressHydrationWarning={simulation}>{formatMoney(total)}</dd></div>
           {received !== undefined && balance !== undefined && <>
             <div><dt>Sudah dibayar</dt><dd>{formatMoney(received)}</dd></div>
-            <div className="paper-balance"><dt>Sisa tagihan</dt><dd>{formatMoney(balance)}</dd></div>
+            <div className="paper-balance"><dt>Sisa tagihan</dt><dd suppressHydrationWarning={simulation}>{formatMoney(balance)}</dd></div>
           </>}
         </dl>
         {payment?.trim() && <section className="paper-payment"><h3 className="paper-label">Informasi pembayaran</h3><p className="paper-copy">{payment}</p></section>}

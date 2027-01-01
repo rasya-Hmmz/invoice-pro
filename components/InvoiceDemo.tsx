@@ -16,6 +16,7 @@ export default function InvoiceDemo({ preview = false, children }: { preview?: b
   const quantity = Number(count);
   const [received, setReceived] = useState(preview ? 150000 : 0);
   const adoptEarlyEdits = useCallback((fields: HTMLDivElement | null) => {
+    fields?.dispatchEvent(new Event('demo-ready'));
     // Native inputs can receive edits before React attaches its change handlers.
     for (const input of fields?.querySelectorAll('input') ?? []) {
       if (input.value === input.defaultValue) continue;
@@ -47,13 +48,13 @@ export default function InvoiceDemo({ preview = false, children }: { preview?: b
         setDescription(e.target.value);
         setReceived(0);
       }} /></label>
-      <label>Kuantitas<input name="quantity" inputMode="numeric" value={count} onChange={e => {
+      <label>Kuantitas<input name="quantity" pattern={validCount.source} inputMode="numeric" value={count} onChange={e => {
         if (validCount.test(e.target.value)) {
           setCount(e.target.value);
           setReceived(0);
         }
       }} /></label>
-      <label>Harga satuan (Rp)<input name="price" inputMode="numeric" value={price} onChange={e => {
+      <label>Harga satuan (Rp)<input name="price" pattern={validPrice.source} inputMode="numeric" value={price} onChange={e => {
         if (validPrice.test(e.target.value)) { setPrice(e.target.value); setReceived(0); }
       }} /></label>
     </div>

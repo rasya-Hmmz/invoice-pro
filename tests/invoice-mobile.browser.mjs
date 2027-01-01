@@ -151,12 +151,21 @@ test('Demo preserves first input before hydration', async () => {
     await evaluate(`${query(description)}.select()`);
     await cdp('Input.insertText', { text: 'Cetak stiker QA' });
     assert.equal(await evaluate(`${query(description)}.value`), 'Cetak stiker QA');
-    assert.doesNotMatch(await evaluate(`${query('.invoice-paper')}.innerText`), /Cetak stiker QA/);
+    assert.match(await evaluate(`${query('.invoice-paper')}.innerText`), /Cetak stiker QA/);
+    for (const [name, text] of Object.entries({ client: 'Toko QA', quantity: '3', price: '40000' })) {
+      await evaluate(`document.querySelector('input[name=${name}]').select()`);
+      await cdp('Input.insertText', { text });
+    }
+    assert.match(await evaluate(`${query('.invoice-paper')}.innerText`), /Toko QA[\s\S]*Cetak stiker QA[\s\S]*120\.000/);
+    await cdp('Input.insertText', { text: 'x' });
+    assert.equal(await evaluate(`document.querySelector('input[name=price]').value`), '40000');
   } finally {
     await cdp('Fetch.disable');
   }
   await until(() => evaluate(`${query('.invoice-paper')}.innerText.includes('Cetak stiker QA')`), 'first edit in invoice preview');
   assert.equal(await evaluate(`${query(description)}.value`), 'Cetak stiker QA');
+  await until(() => evaluate(`qaErrors.length || document.querySelector('button.primary').innerText.includes('60.000')`), 'DP setelah hidrasi');
+  assert.deepEqual(await evaluate('qaErrors'), []);
 });
 
 test('Demo barang dan jasa: rincian, DP dan PDF tanpa daftar', async () => {
