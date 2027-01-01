@@ -2,17 +2,14 @@ import { withInvoiceAccess } from '@/lib/invoice-access';
 import { NextResponse } from 'next/server';
 import { findInvoice, updateInvoice } from '@/lib/invoice-store';
 import { invoiceId, InvoiceInputError, parseInvoiceBody } from '@/lib/invoice-input';
-import { invoiceFailure, invoiceNotFound } from '@/lib/invoice-response';
-import { InvoiceEditConflict, invoiceEditVersion } from '@/lib/invoice-edit-version';
-import type { InvoiceWithItems } from '@/types';
+import { invoiceFailure, invoiceRecordResponse } from '@/lib/invoice-response';
+import { InvoiceEditConflict } from '@/lib/invoice-edit-version';
 
 type Context = { params: Promise<{ id: string }> };
-const editedInvoiceResponse = (invoice: InvoiceWithItems | null, canApprove: boolean) => invoice
-  ? NextResponse.json(invoice, { headers: { 'Invoice-Edit-Version': invoiceEditVersion(invoice), 'Invoice-Can-Approve': canApprove ? '1' : '0' } }) : invoiceNotFound();
 
 async function handleGET(_request: Request, { params }: Context, canApprove: boolean) {
   try {
-    return editedInvoiceResponse(await findInvoice(invoiceId((await params).id)), canApprove);
+    return invoiceRecordResponse(await findInvoice(invoiceId((await params).id)), canApprove);
   } catch (error) { return invoiceFailure(error); }
 }
 
@@ -24,7 +21,7 @@ async function handlePATCH(request: Request, { params }: Context, canApprove: bo
     if (expectedVersion !== null && !/^[a-f0-9]{64}$/.test(expectedVersion)) throw new InvoiceInputError('Versi invoice tidak valid.');
     const input = await parseInvoiceBody(request);
     if ((input.action === 'approve_price' || input.action === 'revoke_price') && !canApprove) return NextResponse.json({ error: 'Akun ini tidak berwenang menyetujui harga.' }, { status: 403 });
-    return editedInvoiceResponse(await updateInvoice(id, input, expectedVersion, canApprove, actor), canApprove);
+    return invoiceRecordResponse(await updateInvoice(id, input, expectedVersion, canApprove, actor), canApprove);
   } catch (error) {
     if (error instanceof InvoiceEditConflict) return NextResponse.json({
       code: 'invoice_edit_conflict', error: 'Invoice sudah berubah. Isian Anda masih ada di tab ini. Buka versi terbaru sebelum mengedit lagi.',

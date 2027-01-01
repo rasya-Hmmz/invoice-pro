@@ -143,6 +143,22 @@ async function followDemo(destination) {
   await tap(action);
 }
 
+test('Demo preserves first input before hydration', async () => {
+  const description = 'input[name=description]';
+  await cdp('Fetch.enable', { patterns: [{ urlPattern: `${origin}/_next/*`, resourceType: 'Script' }] });
+  try {
+    await open('/demo', description);
+    await evaluate(`${query(description)}.select()`);
+    await cdp('Input.insertText', { text: 'Cetak stiker QA' });
+    assert.equal(await evaluate(`${query(description)}.value`), 'Cetak stiker QA');
+    assert.doesNotMatch(await evaluate(`${query('.invoice-paper')}.innerText`), /Cetak stiker QA/);
+  } finally {
+    await cdp('Fetch.disable');
+  }
+  await until(() => evaluate(`${query('.invoice-paper')}.innerText.includes('Cetak stiker QA')`), 'first edit in invoice preview');
+  assert.equal(await evaluate(`${query(description)}.value`), 'Cetak stiker QA');
+});
+
 test('Demo barang dan jasa: rincian, DP dan PDF tanpa daftar', async () => {
   await open('/demo', '.demo-layout input[name=description]');
   await until(() => evaluate(`Object.keys(document.querySelector('input[name=description]')).some(key => key.startsWith('__reactProps'))`), 'form demo aktif');

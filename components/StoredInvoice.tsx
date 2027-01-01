@@ -5,6 +5,7 @@ import WorkspaceHeading from '@/components/WorkspaceHeading';
 import InvoiceLoading from '@/components/InvoiceLoading';
 import { consumeInvoiceNotice, invoiceNoticeKey } from '@/lib/invoice-notice';
 import { browserStorageKey } from '@/lib/browser-workspace';
+import { takeSavedInvoice } from '@/lib/saved-invoice';
 import { useInvoiceWorkspace } from '@/components/WorkspaceBoundary';
 
 import { Suspense, useEffect, useState } from 'react';
@@ -39,15 +40,23 @@ function InvoiceRecord({ id, mode }: { id: string; mode: RecordMode }) {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await invoiceFetch(`/api/invoices/${encodeURIComponent(id)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), cache: 'no-store' });
-        if (!response.ok) {
-          setResult(response.status === 404 || response.status === 400 ? 'not-found' : 'error');
-          return;
+        const saved = mode === 'view' ? takeSavedInvoice(account, id) : undefined;
+        let data = saved?.record;
+        if (saved) {
+          setEditVersion(saved.version);
+          setCanApprove(saved.canApprove);
+        } else {
+          const response = await invoiceFetch(`/api/invoices/${encodeURIComponent(id)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), cache: 'no-store' });
+          if (controller.signal.aborted) return;
+          if (!response.ok) {
+            setResult(response.status === 404 || response.status === 400 ? 'not-found' : 'error');
+            return;
+          }
+          data = await response.json();
+          if (controller.signal.aborted) return;
+          setEditVersion(response.headers.get('Invoice-Edit-Version') ?? undefined);
+          setCanApprove(response.headers.get('Invoice-Can-Approve') === '1');
         }
-        const data = await response.json();
-        if (controller.signal.aborted) return;
-        setEditVersion(response.headers.get('Invoice-Edit-Version') ?? undefined);
-        setCanApprove(response.headers.get('Invoice-Can-Approve') === '1');
         if (mode === 'view') {
           try {
             const key = browserStorageKey(invoiceNoticeKey, account);
@@ -56,7 +65,7 @@ function InvoiceRecord({ id, mode }: { id: string; mode: RecordMode }) {
             setSavedNotice(feedback.notice);
           } catch { /* A saved invoice still opens when storage is unavailable. */ }
         }
-        setResult(data);
+        setResult(data ?? 'error');
       } catch {
         if (!controller.signal.aborted) setResult('error');
       }
@@ -126,7 +135,8 @@ function InvoiceRecord({ id, mode }: { id: string; mode: RecordMode }) {
 
 function RouteRecord({ mode }: { mode: RecordMode }) {
   const { id } = useParams<{ id: string }>();
-  return <InvoiceRecord key={`${id}:${mode}`} id={id} mode={mode} />;
+  const { id: account } = useInvoiceWorkspace();
+  return <InvoiceRecord key={`${account}:${id}:${mode}`} id={id} mode={mode} />;
 }
 
 export default function StoredInvoice({ edit = false, duplicate = false }: { edit?: boolean; duplicate?: boolean }) {
