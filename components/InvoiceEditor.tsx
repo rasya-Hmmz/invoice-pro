@@ -4,6 +4,7 @@ import WorkspaceHeading from '@/components/WorkspaceHeading';
 
 import { previewScrollBehavior } from '@/lib/invoice-motion';
 import { invoiceNoticeKey } from '@/lib/invoice-notice';
+import { rememberSavedInvoice } from '@/lib/saved-invoice';
 import { browserStorageKey } from '@/lib/browser-workspace';
 import { useInvoiceWorkspace } from '@/components/WorkspaceBoundary';
 
@@ -56,6 +57,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
   const addedRow = useRef<number | null>(null);
   const submitting = useRef(false);
   const createKey = useRef<string | null>(null);
+  const protectedFields = useRef(new Set<keyof typeof form>());
   const [pendingCreate, setPendingCreate] = useState(false);
   const [existingCreateId, setExistingCreateId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -139,17 +141,11 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
     queueMicrotask(async () => {
       if (controller.signal.aborted) return;
       let sender = null;
-      if (!invoice && !copy) {
+      if (!invoice && !copy && !accountProfiles) {
         try {
-          sender = accountProfiles ? await loadAccountProfile(invoiceFetch, controller.signal) : readSender(account);
-          if (!controller.signal.aborted) setProfileUnavailable(false);
-        } catch {
-          if (controller.signal.aborted) return;
-          if (accountProfiles) setProfileUnavailable(true);
-          else setStorageFailed(true);
-        }
+          sender = readSender(account);
+        } catch { setStorageFailed(true); }
       }
-      if (controller.signal.aborted) return;
       const baseline = initialEditor(invoice, copy, new Date(), sender);
       if (accountProfiles) baseline.remember = false;
       let cached = null;
@@ -165,13 +161,28 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
         }
       } catch { setStorageFailed(true); }
       const restored = cached ?? baseline;
+      protectedFields.current = new Set(cached ? Object.keys(cached.form) as (keyof typeof form)[] : []);
       nextKey.current = restored.rows.length;
       setInitial(baseline);
       setForm(restored.form);
       setRows(restored.rows);
       setRemember(!accountProfiles && restored.remember);
       setResumed(Boolean(cached));
+      setProfileUnavailable(false);
       setReady(true);
+
+      if (invoice || copy || !accountProfiles) return;
+      try {
+        const profile = await loadAccountProfile(invoiceFetch, controller.signal);
+        if (controller.signal.aborted || !profile) return;
+        setInitial(previous => ({ ...previous, form: { ...previous.form, ...profile } }));
+        // A create key binds retries to the sender snapshot already sent.
+        if (createKey.current || submitting.current) return;
+        const defaults = Object.fromEntries(Object.entries(profile).filter(([key]) => !protectedFields.current.has(key as keyof typeof form)));
+        setForm(previous => ({ ...previous, ...defaults }));
+      } catch {
+        if (!controller.signal.aborted) setProfileUnavailable(true);
+      }
     });
     return () => controller.abort();
   }, [account, accountProfiles, invoice, copy, draftKey, editVersion, invoiceFetch]);
@@ -213,6 +224,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
       }
     }
     nextKey.current = initial.rows.length;
+    protectedFields.current.clear();
     setForm(initial.form);
     setRows(initial.rows);
     setRemember(initial.remember);
@@ -222,6 +234,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
   }
 
   function setField(field: keyof typeof form, value: string) {
+    protectedFields.current.add(field);
     setForm(previous => ({ ...previous, [field]: value }));
   }
   function setRow(key: number, field: Exclude<keyof EditorRow, 'key'>, value: string) {
@@ -315,6 +328,7 @@ export default function InvoiceEditor({ invoice, copy, editVersion }: { invoice?
         if (remember) { setSavedWithoutPreference(result.id); return; }
       }
       try { sessionStorage.setItem(browserStorageKey(invoiceNoticeKey, account), `${invoice ? 'edit' : 'new'}:${result.id}`); } catch { /* The invoice is already saved. */ }
+      rememberSavedInvoice(account, result, response.headers);
       router.replace(`/invoices/${result.id}`);
     } catch {
       setError(invoice ? 'Invoice belum tersimpan. Coba lagi; isian Anda masih ada.' : 'Penyimpanan belum bisa dikonfirmasi. Coba simpan draf yang sama lagi.');

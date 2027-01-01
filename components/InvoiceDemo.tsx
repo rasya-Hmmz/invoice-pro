@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import InvoicePaper from './InvoicePaper';
 import { emptySender } from '@/lib/sender-profile';
 import { formatMoney } from '@/lib/invoice-format';
+
+const validCount = /^(?:[1-9]\d{0,2})?$/;
+const validPrice = /^\d{0,8}$/;
 
 export default function InvoiceDemo({ preview = false, children }: { preview?: boolean; children?: ReactNode }) {
   const [client, setClient] = useState('Toko Contoh');
@@ -12,6 +15,24 @@ export default function InvoiceDemo({ preview = false, children }: { preview?: b
   const [count, setCount] = useState('2');
   const quantity = Number(count);
   const [received, setReceived] = useState(preview ? 150000 : 0);
+  const adoptEarlyEdits = useCallback((fields: HTMLDivElement | null) => {
+    // Native inputs can receive edits before React attaches its change handlers.
+    for (const input of fields?.querySelectorAll('input') ?? []) {
+      if (input.value === input.defaultValue) continue;
+      switch (input.name) {
+        case 'client': setClient(input.value); break;
+        case 'description': setDescription(input.value); break;
+        case 'quantity':
+          if (validCount.test(input.value)) setCount(input.value);
+          else input.value = input.defaultValue;
+          break;
+        case 'price':
+          if (validPrice.test(input.value)) setPrice(input.value);
+          else input.value = input.defaultValue;
+          break;
+      }
+    }
+  }, []);
   const unit = Number(price);
   const total = unit * quantity;
   const balance = total - received;
@@ -20,20 +41,20 @@ export default function InvoiceDemo({ preview = false, children }: { preview?: b
     items={[{ description: description.trim(), quantity, unit_price: unit, amount: total }]} subtotal={total} tax={0} taxRate={0} total={total} received={received} balance={balance} notes="Simulasi · Bukan tagihan asli" />;
   if (preview) return paper;
   return <div className="demo-layout">
-    <div className="invoice-form invoice-fields noprint">
-      <label>Pelanggan<input value={client} maxLength={40} onChange={e => setClient(e.target.value)} /></label>
+    <div ref={adoptEarlyEdits} className="invoice-form invoice-fields noprint">
+      <label>Pelanggan<input name="client" value={client} maxLength={40} onChange={e => setClient(e.target.value)} /></label>
       <label>Deskripsi<input name="description" value={description} placeholder="Kaos atau jasa servis" maxLength={80} onChange={e => {
         setDescription(e.target.value);
         setReceived(0);
       }} /></label>
       <label>Kuantitas<input name="quantity" inputMode="numeric" value={count} onChange={e => {
-        if (/^(?:[1-9]\d{0,2})?$/.test(e.target.value)) {
+        if (validCount.test(e.target.value)) {
           setCount(e.target.value);
           setReceived(0);
         }
       }} /></label>
       <label>Harga satuan (Rp)<input name="price" inputMode="numeric" value={price} onChange={e => {
-        if (/^\d{0,8}$/.test(e.target.value)) { setPrice(e.target.value); setReceived(0); }
+        if (validPrice.test(e.target.value)) { setPrice(e.target.value); setReceived(0); }
       }} /></label>
     </div>
     <p className="welcome-note noprint">Mengubah nama pelanggan tetap menyimpan DP. Pilih Mulai transaksi baru untuk mengosongkan pembayaran.</p>

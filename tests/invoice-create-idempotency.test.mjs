@@ -116,6 +116,15 @@ test('POST returns one invoice after a lost response and rejects an altered retr
     const replayed = await submit(key);
     assert.equal(replayed.status, 200);
     const invoice = await replayed.json();
+    const { GET } = await import('../app/api/invoices/[id]/route.ts');
+    const detail = () => workAsyncStorage.run({ forceStatic: true }, () => GET(
+      new Request(`http://invoice.test/api/invoices/${invoice.id}`), { params: Promise.resolve({ id: String(invoice.id) }) },
+    ));
+    const initial = await detail();
+    for (const response of [created, replayed]) {
+      assert.equal(response.headers.get('Invoice-Edit-Version'), initial.headers.get('Invoice-Edit-Version'));
+      assert.equal(response.headers.get('Invoice-Can-Approve'), '0');
+    }
     const conflict = await submit(key, { ...payload, notes: 'Edited' });
     assert.equal(conflict.status, 422);
     assert.equal((await conflict.json()).existingInvoiceId, invoice.id);
@@ -123,6 +132,8 @@ test('POST returns one invoice after a lost response and rejects an altered retr
     await sqliteRequest(() => updateInvoice(invoice.id, { status: 'archived', reason: 'Tidak jadi' }));
     const archived = await submit(key);
     assert.equal(archived.status, 200);
+    assert.notEqual(archived.headers.get('Invoice-Edit-Version'), created.headers.get('Invoice-Edit-Version'));
+    assert.equal(archived.headers.get('Invoice-Edit-Version'), (await detail()).headers.get('Invoice-Edit-Version'));
     assert.equal((await archived.json()).status, 'archived');
     await sqliteRequest(async () => {
       const { statement } = await import('../lib/invoice-query.ts');
